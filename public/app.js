@@ -306,20 +306,9 @@ function viewPais() {
     $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, [['c', 'pais'], ['m', 'mes'], ['k', 'kitchen_id'], ['city', 'ciudad'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'requerida'], ['gapAct', 'brecha_act_req'], ['gapAut', 'brecha_aut_req'], [r => r.cob?.toFixed(3), 'cobertura'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona_mes'], [r => r.prodDia?.toFixed(2), 'platos_persona_dia'], [r => r.ifv?.toFixed(4), 'if'], ['extras_falta', 'horas_extra_falta_personal'], ['estado', 'estado']]);
   }
   if (paisTab === 'volumen') {
-    const ch = D.canal.filter(x => x.c === c && x.m === m).sort((x, y) => y.platos - x.platos);
-    const tot = sum(ch, x => x.platos);
-    const mk = D.marca.filter(x => x.c === c && x.m === m).sort((x, y) => y.pedidos - x.pedidos).slice(0, 12);
-    const totP = sum(D.marca.filter(x => x.c === c && x.m === m), x => x.pedidos);
-    const byCity = {}; kit.forEach(r => byCity[r.city] = (byCity[r.city] || 0) + (r.platos || 0));
     body.innerHTML = `<div class="grid g2">
-      <div><h3 style="font-size:12px">Platos por cocina (${mlabel(m)})</h3><div class="chart-box lg"><canvas id="chK"></canvas></div></div>
-      <div><h3 style="font-size:12px">Evolución mensual · platos y pedidos</h3>${legend([[C.vol, 'Platos'], [C.blue || '#156082', 'Pedidos']])}<div class="chart-box"><canvas id="chM"></canvas></div>
-        <div class="grid g2" style="margin-top:10px">
-          <div><h3 style="font-size:12px">Por ciudad</h3><div class="bars-h">${Object.entries(byCity).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><div class="track"><div class="fill" style="width:${v / Math.max(...Object.values(byCity)) * 100}%;background:${C.vol}"></div></div><b style="text-align:right">${pct(v / sum(Object.values(byCity), x => x), 0)}</b></div>`).join('')}</div></div>
-          <div><h3 style="font-size:12px">Por canal</h3><div class="bars-h">${ch.map(x => `<div class="row"><span>${esc(x.canal)}</span><div class="track"><div class="fill" style="width:${x.platos / ch[0].platos * 100}%;background:${C.aut}"></div></div><b style="text-align:right">${pct(x.platos / tot, 0)}</b></div>`).join('')}</div></div>
-        </div></div></div>
-      <h3 style="font-size:12px;margin-top:12px">Top marcas por pedidos</h3>
-      <div class="bars-h">${mk.map(x => `<div class="row"><span title="${esc(x.marca)}">${esc(x.marca)}</span><div class="track"><div class="fill" style="width:${x.pedidos / mk[0].pedidos * 100}%;background:${C.act}"></div></div><b style="text-align:right">${pct(x.pedidos / totP, 0)}</b></div>`).join('')}</div>`;
+      <div><h3 style="font-size:12px">Platos por cocina (${mlabel(m)})</h3><div class="chart-box" style="height:${Math.max(260, kit.filter(r => r.platos).length * 18 + 40)}px"><canvas id="chK"></canvas></div></div>
+      <div><h3 style="font-size:12px">Evolución mensual · platos y pedidos</h3>${legend([[C.vol, 'Platos'], ['#156082', 'Pedidos']])}<div class="chart-box lg"><canvas id="chM"></canvas></div></div></div>`;
     const kk = kit.filter(r => r.platos).sort((x, y) => y.platos - x.platos);
     mkChart($('#chK'), { type: 'bar', data: { labels: kk.map(r => r.k), datasets: [{ label: 'Platos', data: kk.map(r => r.platos), backgroundColor: C.vol, borderRadius: 4, maxBarThickness: 12 }] },
       options: { indexAxis: 'y', scales: { x: { beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: 9.5 } } } } } });
