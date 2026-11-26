@@ -1,0 +1,58 @@
+{
+  "_doc": "Modelos de dimensionamiento. X = platos terminados del mes (unidades principales) por cocina. Y = personas. Ver docs/01_diagnostico_fase1.md §3.",
+  "models": [
+    {
+      "id": "M1_lineal_activa_oct25",
+      "name": "Modelo 1 – Regresión planta activa vs platos (oct-2025)",
+      "formula": "round(slope * X + intercept)",
+      "slope": 0.000449,
+      "intercept": 3.61,
+      "rounding": "round_half_up",
+      "type": "regresion_descriptiva",
+      "source": "Excel 'Propuesta lineal' M:Q y 'Simulacion Propuesta Lineal' N:R; rótulo 'Planta activa Oct: 4.49E-04*x + 3.61'",
+      "fit_period": "2025-10",
+      "fit_country": "MEX",
+      "validated": true,
+      "validation_note": "OLS independiente con mar-2026 RR: 0.000423x + 4.03, R2 0.86"
+    },
+    {
+      "id": "M2_bandas_1500",
+      "name": "Modelo 2 – Regla de bandas (~1.500 platos/persona/mes)",
+      "formula": "slope * X + intercept",
+      "slope": 0.000672,
+      "intercept": 2,
+      "rounding": "round_half_up",
+      "type": "regla_operativa",
+      "source": "Excel 'Rango personas x PTs' (fórmulas con #REF!, buffer F38 eliminado)",
+      "fit_period": null,
+      "fit_country": "MEX",
+      "validated": false,
+      "validation_note": "Origen y vigencia no documentados; sobre mar-2026 RR da 280 personas vs 266 del M1"
+    },
+    {
+      "id": "M0_lineal_autorizada_oct25",
+      "name": "Referencia – Regresión planta autorizada vs platos (oct-2025)",
+      "formula": "round(slope * X + intercept)",
+      "slope": 0.0004,
+      "intercept": 4.56,
+      "rounding": "round_half_up",
+      "type": "regresion_descriptiva",
+      "source": "Rótulo 'Planta autorizada Oct: 4E-04*x + 4.56' (no usado en cálculos)",
+      "fit_period": "2025-10",
+      "fit_country": "MEX",
+      "validated": false
+    }
+  ],
+  "country_defaults": {
+    "MEX": { "model": "M1_lineal_activa_oct25", "valid_from": "2025-10-01", "status": "validado" },
+    "COL": { "model": "M1_lineal_activa_oct25", "valid_from": "2025-10-01", "status": "no_validado_reestimar" },
+    "PER": { "model": "M1_lineal_activa_oct25", "valid_from": "2025-10-01", "status": "no_validado_reestimar" }
+  },
+  "parameters": {
+    "buffer_pct": { "MEX": 0, "COL": 0, "PER": 0, "_doc": "Excel muestra 102%/105% como rótulos; en la práctica son personas adicionales manuales" },
+    "min_turnos_planta_activa": 8,
+    "platos_incluye_canceladas": false,
+    "dias_mes_base": "operativos",
+    "cobertura_umbral_suficiente": [0.95, 1.05]
+  }
+}

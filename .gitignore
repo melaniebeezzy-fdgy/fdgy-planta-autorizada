@@ -1,0 +1,10 @@
+# Nunca subir los reportes originales de People: contienen datos personales
+*.xlsx
+*.xls
+inputs/
+.DS_Store
+__pycache__/
+.vercel
+
+# Carpeta local de Claude
+Claude outputs/

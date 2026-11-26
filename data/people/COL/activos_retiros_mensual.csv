@@ -1,0 +1,351 @@
+country,period,ciudad,cc_people,kitchen_id,mapeo,personal_activo,retiros
+COL,2026-01-01,Barranquilla,Cocina Barranquilla Norte,32 BARRANQUILLA,ok,11.0,0
+COL,2026-02-01,Barranquilla,Cocina Barranquilla Norte,32 BARRANQUILLA,ok,12.0,0
+COL,2026-03-01,Barranquilla,Cocina Barranquilla Norte,32 BARRANQUILLA,ok,12.0,0
+COL,2026-04-01,Barranquilla,Cocina Barranquilla Norte,32 BARRANQUILLA,ok,12.0,0
+COL,2026-05-01,Barranquilla,Cocina Barranquilla Norte,32 BARRANQUILLA,ok,12.0,0
+COL,2026-06-01,Barranquilla,Cocina Barranquilla Norte,32 BARRANQUILLA,ok,12.0,0
+COL,2026-07-01,Barranquilla,Cocina Barranquilla Norte,32 BARRANQUILLA,ok,12.0,0
+COL,2026-08-01,Barranquilla,Cocina Barranquilla Norte,32 BARRANQUILLA,ok,12.0,0
+COL,2026-09-01,Barranquilla,Cocina Barranquilla Norte,32 BARRANQUILLA,ok,15.0,0
+COL,2026-10-01,Barranquilla,Cocina Barranquilla Norte,32 BARRANQUILLA,ok,11.0,0
+COL,2026-10-01,Barranquilla,Riomar,74 RIOMAR,ok,6.0,0
+COL,2026-01-01,Bogota,50 Chico,50 CHICO,ok,9.0,0
+COL,2026-02-01,Bogota,50 Chico,50 CHICO,ok,9.0,0
+COL,2026-03-01,Bogota,50 Chico,50 CHICO,ok,7.0,3.0
+COL,2026-04-01,Bogota,50 Chico,50 CHICO,ok,8.0,4.0
+COL,2026-05-01,Bogota,50 Chico,50 CHICO,ok,8.0,3.0
+COL,2026-06-01,Bogota,50 Chico,50 CHICO,ok,9.0,1.0
+COL,2026-07-01,Bogota,50 Chico,50 CHICO,ok,7.0,5.0
+COL,2026-08-01,Bogota,50 Chico,50 CHICO,ok,8.0,2.0
+COL,2026-09-01,Bogota,50 Chico,50 CHICO,ok,9.0,0
+COL,2026-10-01,Bogota,50 Chico,50 CHICO,ok,9.0,2.0
+COL,2026-01-01,Bogota,ACOPIO BOGOTA,04 ACOPIO BOG,ok,18.0,3.0
+COL,2026-02-01,Bogota,ACOPIO BOGOTA,04 ACOPIO BOG,ok,18.0,3.0
+COL,2026-03-01,Bogota,ACOPIO BOGOTA,04 ACOPIO BOG,ok,23.0,6.0
+COL,2026-04-01,Bogota,ACOPIO BOGOTA,04 ACOPIO BOG,ok,22.0,2.0
+COL,2026-05-01,Bogota,ACOPIO BOGOTA,04 ACOPIO BOG,ok,20.0,3.0
+COL,2026-06-01,Bogota,ACOPIO BOGOTA,04 ACOPIO BOG,ok,20.0,1.0
+COL,2026-07-01,Bogota,ACOPIO BOGOTA,04 ACOPIO BOG,ok,22.0,3.0
+COL,2026-08-01,Bogota,ACOPIO BOGOTA,04 ACOPIO BOG,ok,22.0,1.0
+COL,2026-09-01,Bogota,ACOPIO BOGOTA,04 ACOPIO BOG,ok,20.0,3.0
+COL,2026-10-01,Bogota,ACOPIO BOGOTA,04 ACOPIO BOG,ok,23.0,0
+COL,2026-01-01,Bogota,CC SANTAFE,56 SANTAFE BOG,ok,2.0,0.0
+COL,2026-02-01,Bogota,CC SANTAFE,56 SANTAFE BOG,ok,2.0,1.0
+COL,2026-03-01,Bogota,CC SANTAFE,56 SANTAFE BOG,ok,3.0,0
+COL,2026-04-01,Bogota,CC SANTAFE,56 SANTAFE BOG,ok,3.0,0
+COL,2026-05-01,Bogota,CC SANTAFE,56 SANTAFE BOG,ok,3.0,1.0
+COL,2026-06-01,Bogota,CC SANTAFE,56 SANTAFE BOG,ok,3.0,0
+COL,2026-07-01,Bogota,CC SANTAFE,56 SANTAFE BOG,ok,2.0,0
+COL,2026-08-01,Bogota,CC SANTAFE,56 SANTAFE BOG,ok,3.0,0
+COL,2026-09-01,Bogota,CC SANTAFE,56 SANTAFE BOG,ok,3.0,0
+COL,2026-10-01,Bogota,CC SANTAFE,56 SANTAFE BOG,ok,2.0,0
+COL,2026-01-01,Bogota,Cocina Andes,08 ANDES,ok,6.0,0
+COL,2026-02-01,Bogota,Cocina Andes,08 ANDES,ok,6.0,1.0
+COL,2026-03-01,Bogota,Cocina Andes,08 ANDES,ok,7.0,0
+COL,2026-04-01,Bogota,Cocina Andes,08 ANDES,ok,7.0,1.0
+COL,2026-05-01,Bogota,Cocina Andes,08 ANDES,ok,7.0,2.0
+COL,2026-06-01,Bogota,Cocina Andes,08 ANDES,ok,7.0,0
+COL,2026-07-01,Bogota,Cocina Andes,08 ANDES,ok,7.0,4.0
+COL,2026-08-01,Bogota,Cocina Andes,08 ANDES,ok,7.0,3.0
+COL,2026-09-01,Bogota,Cocina Andes,08 ANDES,ok,7.0,0
+COL,2026-10-01,Bogota,Cocina Andes,08 ANDES,ok,6.0,3.0
+COL,2026-01-01,Bogota,Cocina Castellana,02 PARQUE 93,por_confirmar,7.0,1.0
+COL,2026-02-01,Bogota,Cocina Castellana,02 PARQUE 93,por_confirmar,7.0,2.0
+COL,2026-03-01,Bogota,Cocina Castellana,02 PARQUE 93,por_confirmar,8.0,0
+COL,2026-04-01,Bogota,Cocina Castellana,02 PARQUE 93,por_confirmar,7.0,0
+COL,2026-05-01,Bogota,Cocina Castellana,02 PARQUE 93,por_confirmar,8.0,1.0
+COL,2026-06-01,Bogota,Cocina Castellana,02 PARQUE 93,por_confirmar,8.0,0
+COL,2026-07-01,Bogota,Cocina Castellana,02 PARQUE 93,por_confirmar,8.0,1.0
+COL,2026-08-01,Bogota,Cocina Castellana,02 PARQUE 93,por_confirmar,8.0,0
+COL,2026-09-01,Bogota,Cocina Castellana,02 PARQUE 93,por_confirmar,8.0,2.0
+COL,2026-10-01,Bogota,Cocina Castellana,02 PARQUE 93,por_confirmar,9.0,2.0
+COL,2026-01-01,Bogota,Cocina Chapinero,03 CHAPINERO,ok,9.0,5.0
+COL,2026-02-01,Bogota,Cocina Chapinero,03 CHAPINERO,ok,9.0,1.0
+COL,2026-03-01,Bogota,Cocina Chapinero,03 CHAPINERO,ok,10.0,3.0
+COL,2026-04-01,Bogota,Cocina Chapinero,03 CHAPINERO,ok,10.0,3.0
+COL,2026-05-01,Bogota,Cocina Chapinero,03 CHAPINERO,ok,11.0,1.0
+COL,2026-06-01,Bogota,Cocina Chapinero,03 CHAPINERO,ok,9.0,4.0
+COL,2026-07-01,Bogota,Cocina Chapinero,03 CHAPINERO,ok,11.0,4.0
+COL,2026-08-01,Bogota,Cocina Chapinero,03 CHAPINERO,ok,11.0,1.0
+COL,2026-09-01,Bogota,Cocina Chapinero,03 CHAPINERO,ok,12.0,5.0
+COL,2026-10-01,Bogota,Cocina Chapinero,03 CHAPINERO,ok,9.0,1.0
+COL,2026-01-01,Bogota,Cocina Chia,13 CHIA,ok,6.0,1.0
+COL,2026-02-01,Bogota,Cocina Chia,13 CHIA,ok,6.0,0
+COL,2026-03-01,Bogota,Cocina Chia,13 CHIA,ok,4.0,2.0
+COL,2026-04-01,Bogota,Cocina Chia,13 CHIA,ok,4.0,2.0
+COL,2026-05-01,Bogota,Cocina Chia,13 CHIA,ok,5.0,2.0
+COL,2026-06-01,Bogota,Cocina Chia,13 CHIA,ok,3.0,2.0
+COL,2026-07-01,Bogota,Cocina Chia,13 CHIA,ok,6.0,0
+COL,2026-08-01,Bogota,Cocina Chia,13 CHIA,ok,6.0,0
+COL,2026-09-01,Bogota,Cocina Chia,13 CHIA,ok,5.0,0
+COL,2026-10-01,Bogota,Cocina Chia,13 CHIA,ok,5.0,0
+COL,2026-01-01,Bogota,Cocina Colina,06 COLINA,ok,7.0,1.0
+COL,2026-02-01,Bogota,Cocina Colina,06 COLINA,ok,6.0,1.0
+COL,2026-03-01,Bogota,Cocina Colina,06 COLINA,ok,7.0,2.0
+COL,2026-04-01,Bogota,Cocina Colina,06 COLINA,ok,8.0,1.0
+COL,2026-05-01,Bogota,Cocina Colina,06 COLINA,ok,9.0,1.0
+COL,2026-06-01,Bogota,Cocina Colina,06 COLINA,ok,10.0,1.0
+COL,2026-07-01,Bogota,Cocina Colina,06 COLINA,ok,8.0,1.0
+COL,2026-08-01,Bogota,Cocina Colina,06 COLINA,ok,7.0,1.0
+COL,2026-09-01,Bogota,Cocina Colina,06 COLINA,ok,7.0,0
+COL,2026-10-01,Bogota,Cocina Colina,06 COLINA,ok,6.0,1.0
+COL,2026-07-01,Bogota,Cocina Cedritos,71 CEDRITOS,ok,7.0,1.0
+COL,2026-08-01,Bogota,Cocina Cedritos,71 CEDRITOS,ok,6.0,2.0
+COL,2026-09-01,Bogota,Cocina Cedritos,71 CEDRITOS,ok,6.0,0
+COL,2026-10-01,Bogota,Cocina Cedritos,71 CEDRITOS,ok,6.0,0
+COL,2026-01-01,Bogota,Cocina Engativa,15 ENGATIVA,ok,6.0,3.0
+COL,2026-02-01,Bogota,Cocina Engativa,15 ENGATIVA,ok,6.0,0
+COL,2026-03-01,Bogota,Cocina Engativa,15 ENGATIVA,ok,6.0,0
+COL,2026-04-01,Bogota,Cocina Engativa,15 ENGATIVA,ok,6.0,0
+COL,2026-05-01,Bogota,Cocina Engativa,15 ENGATIVA,ok,6.0,0
+COL,2026-06-01,Bogota,Cocina Engativa,15 ENGATIVA,ok,6.0,0
+COL,2026-07-01,Bogota,Cocina Engativa,15 ENGATIVA,ok,6.0,1.0
+COL,2026-08-01,Bogota,Cocina Engativa,15 ENGATIVA,ok,6.0,2.0
+COL,2026-09-01,Bogota,Cocina Engativa,15 ENGATIVA,ok,5.0,1.0
+COL,2026-10-01,Bogota,Cocina Engativa,15 ENGATIVA,ok,5.0,3.0
+COL,2026-01-01,Bogota,Cocina Kennedy,38 KENNEDY,ok,6.0,1.0
+COL,2026-02-01,Bogota,Cocina Kennedy,38 KENNEDY,ok,5.0,1.0
+COL,2026-03-01,Bogota,Cocina Kennedy,38 KENNEDY,ok,6.0,4.0
+COL,2026-04-01,Bogota,Cocina Kennedy,38 KENNEDY,ok,7.0,0
+COL,2026-05-01,Bogota,Cocina Kennedy,38 KENNEDY,ok,7.0,0
+COL,2026-06-01,Bogota,Cocina Kennedy,38 KENNEDY,ok,9.0,1.0
+COL,2026-07-01,Bogota,Cocina Kennedy,38 KENNEDY,ok,8.0,2.0
+COL,2026-08-01,Bogota,Cocina Kennedy,38 KENNEDY,ok,8.0,2.0
+COL,2026-09-01,Bogota,Cocina Kennedy,38 KENNEDY,ok,9.0,0
+COL,2026-10-01,Bogota,Cocina Kennedy,38 KENNEDY,ok,9.0,2.0
+COL,2026-01-01,Bogota,Cocina Usaquen,01 USAQUEN,ok,8.0,1.0
+COL,2026-02-01,Bogota,Cocina Usaquen,01 USAQUEN,ok,8.0,2.0
+COL,2026-03-01,Bogota,Cocina Usaquen,01 USAQUEN,ok,8.0,2.0
+COL,2026-04-01,Bogota,Cocina Usaquen,01 USAQUEN,ok,9.0,0
+COL,2026-05-01,Bogota,Cocina Usaquen,01 USAQUEN,ok,11.0,0
+COL,2026-06-01,Bogota,Cocina Usaquen,01 USAQUEN,ok,11.0,1.0
+COL,2026-07-01,Bogota,Cocina Usaquen,01 USAQUEN,ok,9.0,1.0
+COL,2026-08-01,Bogota,Cocina Usaquen,01 USAQUEN,ok,8.0,0
+COL,2026-09-01,Bogota,Cocina Usaquen,01 USAQUEN,ok,7.0,1.0
+COL,2026-10-01,Bogota,Cocina Usaquen,01 USAQUEN,ok,7.0,0
+COL,2026-01-01,Bogota,Cocina Veraguas,45 VERAGUAS,ok,5.0,2.0
+COL,2026-02-01,Bogota,Cocina Veraguas,45 VERAGUAS,ok,5.0,0
+COL,2026-03-01,Bogota,Cocina Veraguas,45 VERAGUAS,ok,6.0,2.0
+COL,2026-04-01,Bogota,Cocina Veraguas,45 VERAGUAS,ok,5.0,0
+COL,2026-05-01,Bogota,Cocina Veraguas,45 VERAGUAS,ok,6.0,0
+COL,2026-06-01,Bogota,Cocina Veraguas,45 VERAGUAS,ok,5.0,2.0
+COL,2026-07-01,Bogota,Cocina Veraguas,45 VERAGUAS,ok,5.0,0
+COL,2026-08-01,Bogota,Cocina Veraguas,45 VERAGUAS,ok,5.0,1.0
+COL,2026-09-01,Bogota,Cocina Veraguas,45 VERAGUAS,ok,5.0,0
+COL,2026-10-01,Bogota,Cocina Veraguas,45 VERAGUAS,ok,4.0,1.0
+COL,2026-01-01,Bogota,Cocina Villa del Prado,36 VILLA DEL PRADO,ok,8.0,1.0
+COL,2026-02-01,Bogota,Cocina Villa del Prado,36 VILLA DEL PRADO,ok,8.0,0
+COL,2026-03-01,Bogota,Cocina Villa del Prado,36 VILLA DEL PRADO,ok,8.0,1.0
+COL,2026-04-01,Bogota,Cocina Villa del Prado,36 VILLA DEL PRADO,ok,8.0,0
+COL,2026-05-01,Bogota,Cocina Villa del Prado,36 VILLA DEL PRADO,ok,7.0,1.0
+COL,2026-06-01,Bogota,Cocina Villa del Prado,36 VILLA DEL PRADO,ok,6.0,1.0
+COL,2026-07-01,Bogota,Cocina Villa del Prado,36 VILLA DEL PRADO,ok,8.0,0
+COL,2026-08-01,Bogota,Cocina Villa del Prado,36 VILLA DEL PRADO,ok,8.0,0
+COL,2026-09-01,Bogota,Cocina Villa del Prado,36 VILLA DEL PRADO,ok,8.0,0
+COL,2026-10-01,Bogota,Cocina Villa del Prado,36 VILLA DEL PRADO,ok,8.0,1.0
+COL,2026-01-01,Bogota,CC Fontanar,62 FONTANAR,ok,0.0,1.0
+COL,2026-02-01,Bogota,CC Fontanar,62 FONTANAR,ok,1.0,0
+COL,2026-01-01,Bogota,Salvio,39 SALVIO,ok,1.0,1.0
+COL,2026-02-01,Bogota,Salvio,39 SALVIO,ok,3.0,0
+COL,2026-03-01,Bogota,Salvio,39 SALVIO,ok,2.0,0
+COL,2026-04-01,Bogota,Salvio,39 SALVIO,ok,2.0,0
+COL,2026-05-01,Bogota,Salvio,39 SALVIO,ok,2.0,0
+COL,2026-06-01,Bogota,Salvio,39 SALVIO,ok,2.0,0
+COL,2026-07-01,Bogota,Salvio,39 SALVIO,ok,2.0,0
+COL,2026-08-01,Bogota,Salvio,39 SALVIO,ok,1.0,0
+COL,2026-09-01,Bogota,Salvio,39 SALVIO,ok,1.0,1.0
+COL,2026-10-01,Bogota,Salvio,39 SALVIO,ok,2.0,0
+COL,2026-01-01,Bogota,Titan,55 TITAN,ok,1.0,0
+COL,2026-02-01,Bogota,Titan,55 TITAN,ok,2.0,0
+COL,2026-03-01,Bogota,Titan,55 TITAN,ok,2.0,0
+COL,2026-04-01,Bogota,Titan,55 TITAN,ok,2.0,0
+COL,2026-05-01,Bogota,Titan,55 TITAN,ok,2.0,1.0
+COL,2026-06-01,Bogota,Titan,55 TITAN,ok,2.0,0
+COL,2026-07-01,Bogota,Titan,55 TITAN,ok,2.0,0
+COL,2026-08-01,Bogota,Titan,55 TITAN,ok,2.0,0
+COL,2026-09-01,Bogota,Titan,55 TITAN,ok,2.0,0
+COL,2026-10-01,Bogota,Titan,55 TITAN,ok,2.0,0
+COL,2026-01-01,Bogota,Plaza Claro Cinnabon,66 PLAZA CLARO CINNA,ok,2.0,1.0
+COL,2026-02-01,Bogota,Plaza Claro Cinnabon,66 PLAZA CLARO CINNA,ok,2.0,0
+COL,2026-03-01,Bogota,Plaza Claro Cinnabon,66 PLAZA CLARO CINNA,ok,2.0,0
+COL,2026-04-01,Bogota,Plaza Claro Cinnabon,66 PLAZA CLARO CINNA,ok,2.0,0
+COL,2026-05-01,Bogota,Plaza Claro Cinnabon,66 PLAZA CLARO CINNA,ok,2.0,0
+COL,2026-06-01,Bogota,Plaza Claro Cinnabon,66 PLAZA CLARO CINNA,ok,2.0,0
+COL,2026-07-01,Bogota,Plaza Claro Cinnabon,66 PLAZA CLARO CINNA,ok,1.0,0
+COL,2026-08-01,Bogota,Plaza Claro Cinnabon,66 PLAZA CLARO CINNA,ok,2.0,0
+COL,2026-09-01,Bogota,Plaza Claro Cinnabon,66 PLAZA CLARO CINNA,ok,2.0,0
+COL,2026-10-01,Bogota,Plaza Claro Cinnabon,66 PLAZA CLARO CINNA,ok,2.0,0
+COL,2026-01-01,Bogota,Plaza Claro,67 PLAZA CLARO COURT,ok,5.0,1.0
+COL,2026-02-01,Bogota,Plaza Claro,67 PLAZA CLARO COURT,ok,5.0,2.0
+COL,2026-03-01,Bogota,Plaza Claro,67 PLAZA CLARO COURT,ok,5.0,0
+COL,2026-04-01,Bogota,Plaza Claro,67 PLAZA CLARO COURT,ok,5.0,0
+COL,2026-05-01,Bogota,Plaza Claro,67 PLAZA CLARO COURT,ok,5.0,1.0
+COL,2026-06-01,Bogota,Plaza Claro,67 PLAZA CLARO COURT,ok,5.0,0
+COL,2026-07-01,Bogota,Plaza Claro,67 PLAZA CLARO COURT,ok,5.0,0
+COL,2026-08-01,Bogota,Plaza Claro,67 PLAZA CLARO COURT,ok,5.0,0
+COL,2026-09-01,Bogota,Plaza Claro,67 PLAZA CLARO COURT,ok,3.0,0
+COL,2026-01-01,Bogota,Calle 109,65 CALLE 109,ok,10.0,1.0
+COL,2026-02-01,Bogota,Calle 109,65 CALLE 109,ok,10.0,1.0
+COL,2026-03-01,Bogota,Calle 109,65 CALLE 109,ok,10.0,5.0
+COL,2026-04-01,Bogota,Calle 109,65 CALLE 109,ok,11.0,3.0
+COL,2026-05-01,Bogota,Calle 109,65 CALLE 109,ok,10.0,4.0
+COL,2026-06-01,Bogota,Calle 109,65 CALLE 109,ok,12.0,0
+COL,2026-07-01,Bogota,Calle 109,65 CALLE 109,ok,10.0,3.0
+COL,2026-08-01,Bogota,Calle 109,65 CALLE 109,ok,9.0,3.0
+COL,2026-09-01,Bogota,Calle 109,65 CALLE 109,ok,8.0,7.0
+COL,2026-10-01,Bogota,Calle 109,65 CALLE 109,ok,12.0,3.0
+COL,2026-04-01,Bogota,Arrecife,69 ARRECIFE,ok,12.0,0
+COL,2026-05-01,Bogota,Arrecife,69 ARRECIFE,ok,10.0,3.0
+COL,2026-06-01,Bogota,Arrecife,69 ARRECIFE,ok,7.0,3.0
+COL,2026-07-01,Bogota,Arrecife,69 ARRECIFE,ok,6.0,1.0
+COL,2026-08-01,Bogota,Arrecife,69 ARRECIFE,ok,6.0,0
+COL,2026-09-01,Bogota,Arrecife,69 ARRECIFE,ok,6.0,0
+COL,2026-10-01,Bogota,Arrecife,69 ARRECIFE,ok,5.0,1.0
+COL,2026-08-01,Bogota,Conecta,68 CONECTA CALLE 26,ok,1.0,0
+COL,2026-09-01,Bogota,Conecta,68 CONECTA CALLE 26,ok,1.0,0
+COL,2026-10-01,Bogota,Conecta,68 CONECTA CALLE 26,ok,1.0,0
+COL,2026-01-01,Bucaramanga,Cocina Cabecera,42 CABECERA,ok,8.0,0
+COL,2026-02-01,Bucaramanga,Cocina Cabecera,42 CABECERA,ok,7.0,0
+COL,2026-03-01,Bucaramanga,Cocina Cabecera,42 CABECERA,ok,8.0,1.0
+COL,2026-04-01,Bucaramanga,Cocina Cabecera,42 CABECERA,ok,7.0,2.0
+COL,2026-05-01,Bucaramanga,Cocina Cabecera,42 CABECERA,ok,8.0,1.0
+COL,2026-06-01,Bucaramanga,Cocina Cabecera,42 CABECERA,ok,8.0,0
+COL,2026-07-01,Bucaramanga,Cocina Cabecera,42 CABECERA,ok,8.0,0
+COL,2026-08-01,Bucaramanga,Cocina Cabecera,42 CABECERA,ok,8.0,2.0
+COL,2026-09-01,Bucaramanga,Cocina Cabecera,42 CABECERA,ok,8.0,0
+COL,2026-10-01,Bucaramanga,Cocina Cabecera,42 CABECERA,ok,8.0,1.0
+COL,2026-01-01,Cali,Cocina Ingenio,46 INGENIO,ok,6.0,1.0
+COL,2026-02-01,Cali,Cocina Ingenio,46 INGENIO,ok,7.0,2.0
+COL,2026-03-01,Cali,Cocina Ingenio,46 INGENIO,ok,6.0,3.0
+COL,2026-04-01,Cali,Cocina Ingenio,46 INGENIO,ok,5.0,2.0
+COL,2026-05-01,Cali,Cocina Ingenio,46 INGENIO,ok,7.0,0
+COL,2026-06-01,Cali,Cocina Ingenio,46 INGENIO,ok,6.0,3.0
+COL,2026-07-01,Cali,Cocina Ingenio,46 INGENIO,ok,8.0,0
+COL,2026-08-01,Cali,Cocina Ingenio,46 INGENIO,ok,7.0,1.0
+COL,2026-09-01,Cali,Cocina Ingenio,46 INGENIO,ok,7.0,0
+COL,2026-10-01,Cali,Cocina Ingenio,46 INGENIO,ok,6.0,3.0
+COL,2026-01-01,Cali,Cocina San Fernando,24 SAN FERNANDO,ok,6.0,0
+COL,2026-02-01,Cali,Cocina San Fernando,24 SAN FERNANDO,ok,6.0,0
+COL,2026-03-01,Cali,Cocina San Fernando,24 SAN FERNANDO,ok,6.0,0
+COL,2026-04-01,Cali,Cocina San Fernando,24 SAN FERNANDO,ok,6.0,0
+COL,2026-05-01,Cali,Cocina San Fernando,24 SAN FERNANDO,ok,6.0,3.0
+COL,2026-06-01,Cali,Cocina San Fernando,24 SAN FERNANDO,ok,6.0,2.0
+COL,2026-07-01,Cali,Cocina San Fernando,24 SAN FERNANDO,ok,6.0,1.0
+COL,2026-08-01,Cali,Cocina San Fernando,24 SAN FERNANDO,ok,6.0,1.0
+COL,2026-09-01,Cali,Cocina San Fernando,24 SAN FERNANDO,ok,6.0,1.0
+COL,2026-10-01,Cali,Cocina San Fernando,24 SAN FERNANDO,ok,6.0,0
+COL,2026-01-01,Cali,Cocina Santa Monica,22 SANTA MONICA,ok,6.0,0
+COL,2026-02-01,Cali,Cocina Santa Monica,22 SANTA MONICA,ok,7.0,1.0
+COL,2026-03-01,Cali,Cocina Santa Monica,22 SANTA MONICA,ok,7.0,0
+COL,2026-04-01,Cali,Cocina Santa Monica,22 SANTA MONICA,ok,8.0,0
+COL,2026-05-01,Cali,Cocina Santa Monica,22 SANTA MONICA,ok,7.0,1.0
+COL,2026-06-01,Cali,Cocina Santa Monica,22 SANTA MONICA,ok,7.0,0
+COL,2026-07-01,Cali,Cocina Santa Monica,22 SANTA MONICA,ok,7.0,0
+COL,2026-08-01,Cali,Cocina Santa Monica,22 SANTA MONICA,ok,6.0,1.0
+COL,2026-09-01,Cali,Cocina Santa Monica,22 SANTA MONICA,ok,7.0,1.0
+COL,2026-10-01,Cali,Cocina Santa Monica,22 SANTA MONICA,ok,5.0,4.0
+COL,2026-01-01,Cartagena,Cocina Cartagena,33 CARTAGENA,ok,6.0,0
+COL,2026-02-01,Cartagena,Cocina Cartagena,33 CARTAGENA,ok,6.0,0
+COL,2026-03-01,Cartagena,Cocina Cartagena,33 CARTAGENA,ok,7.0,0
+COL,2026-04-01,Cartagena,Cocina Cartagena,33 CARTAGENA,ok,7.0,1.0
+COL,2026-05-01,Cartagena,Cocina Cartagena,33 CARTAGENA,ok,7.0,0
+COL,2026-06-01,Cartagena,Cocina Cartagena,33 CARTAGENA,ok,7.0,0
+COL,2026-07-01,Cartagena,Cocina Cartagena,33 CARTAGENA,ok,7.0,0
+COL,2026-08-01,Cartagena,Cocina Cartagena,33 CARTAGENA,ok,7.0,1.0
+COL,2026-09-01,Cartagena,Cocina Cartagena,33 CARTAGENA,ok,7.0,0
+COL,2026-10-01,Cartagena,Cocina Cartagena,33 CARTAGENA,ok,8.0,3.0
+COL,2026-01-01,Medellin,ACOPIO MEDELLIN,09 ACOPIO MED,ok,1.0,0
+COL,2026-02-01,Medellin,ACOPIO MEDELLIN,09 ACOPIO MED,ok,1.0,0
+COL,2026-03-01,Medellin,ACOPIO MEDELLIN,09 ACOPIO MED,ok,1.0,0
+COL,2026-04-01,Medellin,ACOPIO MEDELLIN,09 ACOPIO MED,ok,1.0,0
+COL,2026-05-01,Medellin,ACOPIO MEDELLIN,09 ACOPIO MED,ok,1.0,0
+COL,2026-06-01,Medellin,ACOPIO MEDELLIN,09 ACOPIO MED,ok,1.0,0
+COL,2026-07-01,Medellin,ACOPIO MEDELLIN,09 ACOPIO MED,ok,1.0,0
+COL,2026-08-01,Medellin,ACOPIO MEDELLIN,09 ACOPIO MED,ok,1.0,0
+COL,2026-09-01,Medellin,ACOPIO MEDELLIN,09 ACOPIO MED,ok,1.0,0
+COL,2026-10-01,Medellin,ACOPIO MEDELLIN,09 ACOPIO MED,ok,1.0,0
+COL,2026-01-01,Medellin,CC Arkadia,63 ARKADIA,ok,2.0,0
+COL,2026-02-01,Medellin,CC Arkadia,63 ARKADIA,ok,2.0,0
+COL,2026-03-01,Medellin,CC Arkadia,63 ARKADIA,ok,,1.0
+COL,2026-01-01,Medellin,Cocina Bello,18 BELLO,ok,5.0,0
+COL,2026-02-01,Medellin,Cocina Bello,18 BELLO,ok,6.0,0
+COL,2026-03-01,Medellin,Cocina Bello,18 BELLO,ok,6.0,1.0
+COL,2026-04-01,Medellin,Cocina Bello,18 BELLO,ok,6.0,0
+COL,2026-05-01,Medellin,Cocina Bello,18 BELLO,ok,6.0,0
+COL,2026-06-01,Medellin,Cocina Bello,18 BELLO,ok,6.0,0
+COL,2026-07-01,Medellin,Cocina Bello,18 BELLO,ok,5.0,0
+COL,2026-08-01,Medellin,Cocina Bello,18 BELLO,ok,5.0,0
+COL,2026-09-01,Medellin,Cocina Bello,18 BELLO,ok,5.0,1.0
+COL,2026-10-01,Medellin,Cocina Bello,18 BELLO,ok,5.0,1.0
+COL,2026-01-01,Medellin,Cocina Envigado,14 ENVIGADO,ok,8.0,0
+COL,2026-02-01,Medellin,Cocina Envigado,14 ENVIGADO,ok,8.0,1.0
+COL,2026-03-01,Medellin,Cocina Envigado,14 ENVIGADO,ok,8.0,2.0
+COL,2026-04-01,Medellin,Cocina Envigado,14 ENVIGADO,ok,8.0,0
+COL,2026-05-01,Medellin,Cocina Envigado,14 ENVIGADO,ok,7.0,1.0
+COL,2026-06-01,Medellin,Cocina Envigado,14 ENVIGADO,ok,8.0,0
+COL,2026-07-01,Medellin,Cocina Envigado,14 ENVIGADO,ok,8.0,1.0
+COL,2026-08-01,Medellin,Cocina Envigado,14 ENVIGADO,ok,7.0,0
+COL,2026-09-01,Medellin,Cocina Envigado,14 ENVIGADO,ok,9.0,0
+COL,2026-10-01,Medellin,Cocina Envigado,14 ENVIGADO,ok,9.0,2.0
+COL,2026-01-01,Medellin,Cocina Itagui,29 ITAGUI,ok,6.0,0
+COL,2026-02-01,Medellin,Cocina Itagui,29 ITAGUI,ok,6.0,0
+COL,2026-03-01,Medellin,Cocina Itagui,29 ITAGUI,ok,4.0,2.0
+COL,2026-04-01,Medellin,Cocina Itagui,29 ITAGUI,ok,5.0,1.0
+COL,2026-05-01,Medellin,Cocina Itagui,29 ITAGUI,ok,5.0,1.0
+COL,2026-06-01,Medellin,Cocina Itagui,29 ITAGUI,ok,4.0,1.0
+COL,2026-07-01,Medellin,Cocina Itagui,29 ITAGUI,ok,4.0,1.0
+COL,2026-08-01,Medellin,Cocina Itagui,29 ITAGUI,ok,5.0,2.0
+COL,2026-09-01,Medellin,Cocina Itagui,29 ITAGUI,ok,4.0,1.0
+COL,2026-10-01,Medellin,Cocina Itagui,29 ITAGUI,ok,4.0,0
+COL,2026-01-01,Medellin,Cocina Laureles,12 LAURELES,ok,12.0,0
+COL,2026-02-01,Medellin,Cocina Laureles,12 LAURELES,ok,12.0,0
+COL,2026-03-01,Medellin,Cocina Laureles,12 LAURELES,ok,13.0,2.0
+COL,2026-04-01,Medellin,Cocina Laureles,12 LAURELES,ok,12.0,1.0
+COL,2026-05-01,Medellin,Cocina Laureles,12 LAURELES,ok,10.0,3.0
+COL,2026-06-01,Medellin,Cocina Laureles,12 LAURELES,ok,12.0,3.0
+COL,2026-07-01,Medellin,Cocina Laureles,12 LAURELES,ok,13.0,0
+COL,2026-08-01,Medellin,Cocina Laureles,12 LAURELES,ok,13.0,2.0
+COL,2026-09-01,Medellin,Cocina Laureles,12 LAURELES,ok,12.0,1.0
+COL,2026-10-01,Medellin,Cocina Laureles,12 LAURELES,ok,12.0,0
+COL,2026-01-01,Medellin,Cocina Manila,11 MANILA,ok,11.0,1.0
+COL,2026-02-01,Medellin,Cocina Manila,11 MANILA,ok,11.0,1.0
+COL,2026-03-01,Medellin,Cocina Manila,11 MANILA,ok,15.0,3.0
+COL,2026-04-01,Medellin,Cocina Manila,11 MANILA,ok,15.0,0
+COL,2026-05-01,Medellin,Cocina Manila,11 MANILA,ok,15.0,3.0
+COL,2026-06-01,Medellin,Cocina Manila,11 MANILA,ok,14.0,1.0
+COL,2026-07-01,Medellin,Cocina Manila,11 MANILA,ok,15.0,1.0
+COL,2026-08-01,Medellin,Cocina Manila,11 MANILA,ok,14.0,1.0
+COL,2026-09-01,Medellin,Cocina Manila,11 MANILA,ok,11.0,1.0
+COL,2026-10-01,Medellin,Cocina Manila,11 MANILA,ok,12.0,1.0
+COL,2026-10-01,Medellin,Cocina Sabaneta,73 SABANETA,ok,5.0,0
+COL,2026-01-01,Medellin,Santa fe Med,57 SANTAFE MED,ok,2.0,0
+COL,2026-02-01,Medellin,Santa fe Med,57 SANTAFE MED,ok,2.0,0
+COL,2026-03-01,Medellin,Santa fe Med,57 SANTAFE MED,ok,2.0,0
+COL,2026-04-01,Medellin,Santa fe Med,57 SANTAFE MED,ok,2.0,0
+COL,2026-05-01,Medellin,Santa fe Med,57 SANTAFE MED,ok,3.0,0
+COL,2026-06-01,Medellin,Santa fe Med,57 SANTAFE MED,ok,3.0,0
+COL,2026-07-01,Medellin,Santa fe Med,57 SANTAFE MED,ok,2.0,1.0
+COL,2026-08-01,Medellin,Santa fe Med,57 SANTAFE MED,ok,2.0,0
+COL,2026-09-01,Medellin,Santa fe Med,57 SANTAFE MED,ok,2.0,0
+COL,2026-10-01,Medellin,Santa fe Med,57 SANTAFE MED,ok,2.0,0
+COL,2026-01-01,Medellin,Viva Medellin,58 VIVA MED,ok,2.0,0
+COL,2026-02-01,Medellin,Viva Medellin,58 VIVA MED,ok,2.0,0
+COL,2026-03-01,Medellin,Viva Medellin,58 VIVA MED,ok,2.0,0
+COL,2026-04-01,Medellin,Viva Medellin,58 VIVA MED,ok,1.0,1.0
+COL,2026-05-01,Medellin,Viva Medellin,58 VIVA MED,ok,2.0,1.0
+COL,2026-06-01,Medellin,Viva Medellin,58 VIVA MED,ok,2.0,0
+COL,2026-07-01,Medellin,Viva Medellin,58 VIVA MED,ok,1.0,0
+COL,2026-08-01,Medellin,We Work,72 WE WORK,ok,5.0,2.0
+COL,2026-09-01,Medellin,We Work,72 WE WORK,ok,11.0,2.0
+COL,2026-10-01,Medellin,We Work,72 WE WORK,ok,11.0,0
+COL,2026-01-01,Pereira,Cocina Pereira,28 PEREIRA,ok,6.0,2.0
+COL,2026-02-01,Pereira,Cocina Pereira,28 PEREIRA,ok,5.0,1.0
+COL,2026-03-01,Pereira,Cocina Pereira,28 PEREIRA,ok,5.0,1.0
+COL,2026-04-01,Pereira,Cocina Pereira,28 PEREIRA,ok,5.0,0
+COL,2026-05-01,Pereira,Cocina Pereira,28 PEREIRA,ok,5.0,0
+COL,2026-06-01,Pereira,Cocina Pereira,28 PEREIRA,ok,5.0,1.0
+COL,2026-07-01,Pereira,Cocina Pereira,28 PEREIRA,ok,5.0,0
+COL,2026-08-01,Pereira,Cocina Pereira,28 PEREIRA,ok,5.0,0
+COL,2026-09-01,Pereira,Cocina Pereira,28 PEREIRA,ok,5.0,0
+COL,2026-10-01,Pereira,Cocina Pereira,28 PEREIRA,ok,5.0,0

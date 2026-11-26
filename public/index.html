@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planta Operativa · Foodology</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="vendor/chart.umd.min.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<aside id="sidebar">
+  <div class="brand">
+    <div class="logo">F</div>
+    <div><div class="brand-title">Planta Operativa</div><div class="brand-sub">Foodology · Ops Excellence</div></div>
+  </div>
+  <nav id="nav">
+    <a data-view="resumen" class="active"><span class="ico">◧</span>Resumen general</a>
+    <a data-view="pais" data-country="MEX"><span class="ico">MX</span>México</a>
+    <a data-view="pais" data-country="COL"><span class="ico">CO</span>Colombia</a>
+    <a data-view="pais" data-country="PER"><span class="ico">PE</span>Perú</a>
+    <a data-view="cocina"><span class="ico">▣</span>Detalle por cocina</a>
+    <a data-view="simulador"><span class="ico">↗</span>Simulador</a>
+    <a data-view="metodologia"><span class="ico">ƒ</span>Metodología</a>
+    <a data-view="calidad"><span class="ico">!</span>Calidad de datos</a>
+  </nav>
+  <div class="side-foot" id="sideFoot"></div>
+</aside>
+
+<main>
+  <header id="topbar">
+    <div>
+      <h1 id="viewTitle">Resumen general</h1>
+      <div id="viewSub" class="sub"></div>
+    </div>
+    <div id="filters" class="filters"></div>
+  </header>
+  <section id="content"><div class="loading">Cargando datos…</div></section>
+</main>
+
+<div id="tooltip" class="tt"></div>
+<script src="app.js"></script>
+</body>
+</html>

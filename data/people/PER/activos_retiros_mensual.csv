@@ -1,0 +1,56 @@
+country,period,ciudad,cc_people,kitchen_id,mapeo,personal_activo,retiros
+PER,2026-01-01,Lima,CP Lima,01 CP LIMA,ok,6.0,0
+PER,2026-02-01,Lima,CP Lima,01 CP LIMA,ok,6.0,0
+PER,2026-03-01,Lima,CP Lima,01 CP LIMA,ok,6.0,0
+PER,2026-04-01,Lima,CP Lima,01 CP LIMA,ok,6.0,0
+PER,2026-05-01,Lima,CP Lima,01 CP LIMA,ok,6.0,0
+PER,2026-06-01,Lima,CP Lima,01 CP LIMA,ok,7.0,0
+PER,2026-07-01,Lima,CP Lima,01 CP LIMA,ok,7.0,1.0
+PER,2026-08-01,Lima,CP Lima,01 CP LIMA,ok,7.0,0
+PER,2026-09-01,Lima,CP Lima,01 CP LIMA,ok,7.0,0
+PER,2026-10-01,Lima,CP Lima,01 CP LIMA,ok,7.0,0
+PER,2026-01-01,Lima,La Alborada,04 LA ALBORADA,ok,4.0,0
+PER,2026-02-01,Lima,La Alborada,04 LA ALBORADA,ok,4.0,4.0
+PER,2026-03-01,Lima,La Alborada,04 LA ALBORADA,ok,6.0,0
+PER,2026-04-01,Lima,La Alborada,04 LA ALBORADA,ok,6.0,0
+PER,2026-05-01,Lima,La Alborada,04 LA ALBORADA,ok,6.0,2.0
+PER,2026-06-01,Lima,La Alborada,04 LA ALBORADA,ok,4.0,0
+PER,2026-07-01,Lima,La Alborada,04 LA ALBORADA,ok,5.0,0
+PER,2026-08-01,Lima,La Alborada,04 LA ALBORADA,ok,5.0,2.0
+PER,2026-09-01,Lima,La Alborada,04 LA ALBORADA,ok,6.0,0
+PER,2026-10-01,Lima,La Alborada,04 LA ALBORADA,ok,7.0,2.0
+PER,2026-01-01,Lima,La Molina,03 LA MOLINA,ok,5.0,0
+PER,2026-02-01,Lima,La Molina,03 LA MOLINA,ok,5.0,1.0
+PER,2026-03-01,Lima,La Molina,03 LA MOLINA,ok,6.0,0
+PER,2026-04-01,Lima,La Molina,03 LA MOLINA,ok,6.0,2.0
+PER,2026-05-01,Lima,La Molina,03 LA MOLINA,ok,6.0,0
+PER,2026-06-01,Lima,La Molina,03 LA MOLINA,ok,6.0,0
+PER,2026-07-01,Lima,La Molina,03 LA MOLINA,ok,6.0,1.0
+PER,2026-08-01,Lima,La Molina,03 LA MOLINA,ok,4.0,2.0
+PER,2026-09-01,Lima,La Molina,03 LA MOLINA,ok,5.0,1.0
+PER,2026-10-01,Lima,La Molina,03 LA MOLINA,ok,6.0,1.0
+PER,2026-06-01,Lima,Miraflores,08 GONZALES PRADA,por_confirmar,3.0,2.0
+PER,2026-07-01,Lima,Miraflores,08 GONZALES PRADA,por_confirmar,5.0,2.0
+PER,2026-08-01,Lima,Miraflores,08 GONZALES PRADA,por_confirmar,6.0,0
+PER,2026-09-01,Lima,Miraflores,08 GONZALES PRADA,por_confirmar,6.0,0
+PER,2026-10-01,Lima,Miraflores,08 GONZALES PRADA,por_confirmar,5.0,1.0
+PER,2026-01-01,Lima,San Isidro,01 SAN ISIDRO,ok,12.0,1.0
+PER,2026-02-01,Lima,San Isidro,01 SAN ISIDRO,ok,10.0,2.0
+PER,2026-03-01,Lima,San Isidro,01 SAN ISIDRO,ok,11.0,2.0
+PER,2026-04-01,Lima,San Isidro,01 SAN ISIDRO,ok,13.0,0
+PER,2026-05-01,Lima,San Isidro,01 SAN ISIDRO,ok,14.0,1.0
+PER,2026-06-01,Lima,San Isidro,01 SAN ISIDRO,ok,14.0,0
+PER,2026-07-01,Lima,San Isidro,01 SAN ISIDRO,ok,11.0,1.0
+PER,2026-08-01,Lima,San Isidro,01 SAN ISIDRO,ok,9.0,2.0
+PER,2026-09-01,Lima,San Isidro,01 SAN ISIDRO,ok,11.0,1.0
+PER,2026-10-01,Lima,San Isidro,01 SAN ISIDRO,ok,9.0,2.0
+PER,2026-01-01,Lima,Surquillo,06 SURQUILLO,ok,6,0
+PER,2026-02-01,Lima,Surquillo,06 SURQUILLO,ok,6.0,1.0
+PER,2026-03-01,Lima,Surquillo,06 SURQUILLO,ok,7.0,1.0
+PER,2026-04-01,Lima,Surquillo,06 SURQUILLO,ok,8.0,0
+PER,2026-05-01,Lima,Surquillo,06 SURQUILLO,ok,7.0,0
+PER,2026-06-01,Lima,Surquillo,06 SURQUILLO,ok,7.0,0
+PER,2026-07-01,Lima,Surquillo,06 SURQUILLO,ok,6.0,2.0
+PER,2026-08-01,Lima,Surquillo,06 SURQUILLO,ok,5.0,1.0
+PER,2026-09-01,Lima,Surquillo,06 SURQUILLO,ok,8.0,1.0
+PER,2026-10-01,Lima,Surquillo,06 SURQUILLO,ok,7.0,1.0
