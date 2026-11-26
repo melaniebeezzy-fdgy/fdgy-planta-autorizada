@@ -3,6 +3,10 @@
   "buildCommand": "",
   "outputDirectory": "public",
   "cleanUrls": true,
+  "functions": {
+    "api/data.js": { "maxDuration": 60, "memory": 1024, "includeFiles": "{data/people.json,config/capacity_models.json}" },
+    "api/health.js": { "maxDuration": 20 }
+  },
   "headers": [
     { "source": "/data.json", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, must-revalidate" }] }
   ]

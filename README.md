@@ -1,7 +1,29 @@
 # Planta Operativa · Foodology
 
 Aplicativo de análisis y planeación de planta (autorizada, activa y requerida) para México, Colombia y Perú.
-Sitio estático: `public/index.html` + `public/app.js` + `public/data.json`. No expone credenciales: los datos llegan agregados por cocina y mes.
+
+## Arquitectura
+```
+navegador ── GET /api/data ──► función serverless (Vercel) ──► Redshift (solo lectura, SSL)
+                                   │  + data/people.json (planta de People, agregada)
+                                   └─ lib/build.js  (misma lógica que el respaldo estático)
+          └─ si la API falla ──► public/data.json (respaldo estático)
+```
+* Las credenciales solo existen en las variables de entorno de Vercel; el navegador recibe JSON agregado por cocina y mes.
+* `/api/data` agrega todo en SQL (9 consultas en paralelo) y se cachea 1 h (memoria + CDN, `stale-while-revalidate` 24 h).
+* `/api/health` prueba la conexión sin exponer credenciales.
+* Ventas, IF, horas, marcas, canales, catálogo y autorizada de COL/PER se leen **en vivo**. La planta de People (MEX completa; activos y retiros de COL/PER) viene de `data/people.json` y se actualiza con el pipeline.
+
+### Variables de entorno (Vercel → Settings → Environment Variables)
+| Variable | Valor |
+|---|---|
+| `WAREHOUSE_URL` | `postgres://user:pass@host:5439/data-prod-co` — **o** los 5 componentes: |
+| `WAREHOUSE_HOST`, `WAREHOUSE_PORT` (5439), `WAREHOUSE_DATABASE` (`data-prod-co`), `WAREHOUSE_USER`, `WAREHOUSE_PASSWORD` | |
+| `WAREHOUSE_SCHEMA` *(opcional)* | esquema de las vistas, por defecto `fdgy_views` |
+| `WAREHOUSE_COMPANY` *(opcional)* | filtro `company_id`, por defecto `fdgy` (vacío = sin filtro) |
+| `APP_MESES` *(opcional)* | meses de historia, por defecto 13 |
+
+Tras cambiar variables: **Redeploy**.
 
 ## Módulos
 Resumen general · México · Colombia · Perú (planta, volumen, productividad, relaciones) · Detalle por cocina (con diagnóstico automático) · Simulador · Metodología · Calidad de datos.
@@ -20,17 +42,21 @@ Resumen general · México · Colombia · Perú (planta, volumen, productividad,
 3. En Vercel: **Add New → Project → Import** el repositorio. Framework preset: **Other**. No hace falta build: `vercel.json` ya indica `outputDirectory: public`.
 4. Recomendado: en Vercel → Settings → Deployment Protection, activar **Vercel Authentication** para que solo el equipo vea el sitio (los datos son internos).
 
-## Actualización mensual
-1. **Redshift** → ejecutar `sql/04_extracciones_app.sql` y guardar cada resultado como CSV en `data/raw/` (mismo nombre).
-2. **People** → descargar como .xlsx (fuera de esta carpeta: contienen datos personales) y extraer los agregados:
-   ```bash
-   python pipeline/extract_people_mex.py ~/Downloads/Reporte_People_Mexico_2026.xlsx
-   python pipeline/extract_people_col_per.py ~/Downloads/Rotacion_Col.xlsx ~/Downloads/Rotacion_Peru.xlsx
-   ```
-3. Generar los datos del sitio: `python pipeline/build_data.py --corte AAAA-MM-DD` (último día con ventas cerradas).
-4. `git add . && git commit -m "Datos <mes>" && git push` → Vercel publica solo.
+## Actualización
+* **Ventas, IF, horas, catálogo:** automático (la API lee Redshift; caché de 1 h).
+* **Planta de People (mensual o cuando People actualice sus reportes):**
+  1. Descargar los reportes como .xlsx **fuera de esta carpeta** (contienen datos personales).
+  2. Extraer agregados y regenerar `data/people.json`:
+     ```bash
+     python pipeline/extract_people_mex.py ~/Downloads/Reporte_People_Mexico_2026.xlsx
+     python pipeline/extract_people_col.py ~/Downloads/Reporte_People_Colombia_2026.xlsx
+     python pipeline/extract_people_col_per.py ~/Downloads/Rotacion_Col.xlsx ~/Downloads/Rotacion_Peru.xlsx   # retiros COL/PER y activos PER
+     python pipeline/build_data.py --corte AAAA-MM-DD   # people.json + respaldo estático (opcional --corte)
+     ```
+  3. `git add . && git commit -m "People <mes>" && git push` → Vercel redeploya solo.
+* **Respaldo estático** (`public/data.json`): se regenera desde `data/raw/*.csv` con `node scripts/build_static.js AAAA-MM-DD` (consultas en `sql/04_extracciones_app.sql`). Solo se usa si la API falla.
 
-Requisitos: Python 3.10+ y `openpyxl` (`pip install openpyxl`).
+Requisitos locales: Python 3.10+ con `openpyxl`, y Node 18+.
 
 ## Fuentes
 | Dato | Fuente |
@@ -39,8 +65,9 @@ Requisitos: Python 3.10+ y `openpyxl` (`pip install openpyxl`).
 | IF | Redshift `ontime_infull_order` (1 − órdenes con queja / órdenes) |
 | Horas y horas extra por falta de personal | Redshift `shifts` (Avatar) |
 | Planta autorizada y activa MEX, vacantes, retiros | People – Reporte People México 2026 (Data Vacantes MX, Bitácora 2026) |
-| Planta activa y retiros COL / PER | People – Informes de Rotación Cocinas Col / Perú 2026 |
-| Planta autorizada COL / PER | Avatar (`authorized_staff`, vigente; sin histórico) |
+| Planta autorizada, activa y vacantes COL | People – Reporte People Colombia 2026 (Data Vacantes CO, cortes semanales) |
+| Retiros COL / PER y activos PER | People – Informes de Rotación Cocinas Col / Perú 2026 |
+| Planta autorizada PER | Avatar (`authorized_staff`, vigente; sin histórico) |
 
 ## Modelo de requerimiento
 `config/capacity_models.json`. Por defecto, Modelo 1: `ROUND(0.000449 × platos_mes + 3.61)`, regresión de planta activa vs platos de las cocinas de México (oct-2025). Configurable por país desde la pestaña Metodología. Ver `docs/` para la auditoría completa.

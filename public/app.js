@@ -588,10 +588,25 @@ function render() {
   ({ resumen: viewResumen, pais: viewPais, cocina: viewCocina, simulador: viewSimulador, metodologia: viewMetodologia, calidad: viewCalidad })[S.view]();
 }
 
-fetch('data.json').then(r => r.json()).then(d => {
+async function loadData() {
+  // 1) API en vivo (Redshift + People); 2) respaldo estático si la API falla o no está configurada
+  try {
+    const r = await fetch('/api/data');
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detalle || `HTTP ${r.status}`);
+    return await r.json();
+  } catch (e) {
+    console.warn('API no disponible, uso data.json:', e.message);
+    const d = await (await fetch('data.json')).json();
+    d.meta.origen = 'estatico'; d.meta.error_api = e.message;
+    return d;
+  }
+}
+loadData().then(d => {
   D = d; K = Object.fromEntries(d.kitchens.map(k => [k.id, k]));
   S.month = defaultMonth(S.country);
-  $('#sideFoot').innerHTML = `Ventas hasta ${d.meta.corte_ventas}<br>Generado ${d.meta.generado.replace('T', ' ')}<br>Fuentes: Redshift · People`;
+  const live = d.meta.origen === 'redshift';
+  $('#sideFoot').innerHTML = `<span style="color:${live ? '#5DD39E' : '#F1C40F'}">●</span> ${live ? 'En vivo · Redshift' : 'Respaldo estático'}<br>Ventas hasta ${d.meta.corte_ventas}<br>Actualizado ${String(d.meta.generado).replace('T', ' ')} UTC<br>People: ${String(d.meta.people_generado || '').slice(0, 10)}`;
+  if (!live) d.quality.unshift({ nivel: 'alta', pais: 'TODOS', msg: `La API no respondió (${d.meta.error_api || 'sin detalle'}); se muestran los datos estáticos del ${d.meta.corte_ventas}.` });
   document.querySelectorAll('#nav a').forEach(a => a.onclick = () => go(a.dataset.view, a.dataset.country));
   render();
-}).catch(e => { $('#content').innerHTML = `<div class="card">No se pudo cargar data.json: ${esc(e.message)}</div>`; });
+}).catch(e => { $('#content').innerHTML = `<div class="card">No se pudieron cargar los datos: ${esc(e.message)}</div>`; });

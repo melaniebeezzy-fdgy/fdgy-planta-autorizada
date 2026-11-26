@@ -8,3 +8,6 @@ __pycache__/
 
 # Carpeta local de Claude
 Claude outputs/
+
+node_modules/
+.env*
