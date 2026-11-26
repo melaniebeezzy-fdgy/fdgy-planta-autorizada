@@ -1,6 +1,71 @@
 {
-  "_doc": "Modelos de dimensionamiento. X = platos terminados del mes (unidades principales) por cocina. Y = personas. Ver docs/01_diagnostico_fase1.md §3.",
+  "_doc": "Modelos de dimensionamiento. M3 (por defecto) calcula horas productivas requeridas según platos y las convierte en personas con la jornada legal menos el tiempo no productivo. M1/M2 se conservan como referencia del Excel original.",
   "models": [
+    {
+      "id": "M3_horas_productivas",
+      "name": "Modelo 3 – Horas productivas (calibrado por país)",
+      "type": "horas",
+      "formula": "personas = max(mínimo, ROUND(horas_productivas_requeridas × (1 + buffer) / horas_productivas_por_persona))",
+      "source": "Horas registradas en Avatar (shifts) y platos de Redshift. Se recalibra solo con los últimos meses completos.",
+      "fit_period": "últimos meses completos (ver calibración)",
+      "fit_country": "cada país con sus propios datos",
+      "validated": true,
+      "validation_note": "Benchmark: cocina-mes con IF ≥ mediana del país y % de horas extra por falta de personal ≤ mediana.",
+      "params": {
+        "no_productivo_min_dia": 30,
+        "alimentacion_h_turno": 1,
+        "dias_semana": 6,
+        "min_personas": 4,
+        "buffer_pct": 0,
+        "calib_meses": 6,
+        "platos_min_calib": 1500,
+        "jornada_semanal": {
+          "MEX": [
+            {
+              "desde": "2025-01-01",
+              "h": 48
+            },
+            {
+              "desde": "2027-01-01",
+              "h": 46
+            },
+            {
+              "desde": "2028-01-01",
+              "h": 44
+            },
+            {
+              "desde": "2029-01-01",
+              "h": 42
+            },
+            {
+              "desde": "2030-01-01",
+              "h": 40
+            }
+          ],
+          "COL": [
+            {
+              "desde": "2024-08-01",
+              "h": 46
+            },
+            {
+              "desde": "2025-08-01",
+              "h": 44
+            },
+            {
+              "desde": "2026-08-01",
+              "h": 42
+            }
+          ],
+          "PER": [
+            {
+              "desde": "2025-01-01",
+              "h": 48
+            }
+          ]
+        },
+        "_doc_jornada": "Jornada legal máxima semanal. COL Ley 2101 de 2021 (44 h desde 15-jul-2025, 42 h desde 15-jul-2026; se aplica desde el primer mes completo). MEX reforma art. 123 (48 h en 2026, -2 h por año desde 2027). PER 48 h."
+      }
+    },
     {
       "id": "M1_lineal_activa_oct25",
       "name": "Modelo 1 – Regresión planta activa vs platos (oct-2025)",
@@ -44,15 +109,35 @@
     }
   ],
   "country_defaults": {
-    "MEX": { "model": "M1_lineal_activa_oct25", "valid_from": "2025-10-01", "status": "validado" },
-    "COL": { "model": "M1_lineal_activa_oct25", "valid_from": "2025-10-01", "status": "no_validado_reestimar" },
-    "PER": { "model": "M1_lineal_activa_oct25", "valid_from": "2025-10-01", "status": "no_validado_reestimar" }
+    "MEX": {
+      "model": "M3_horas_productivas",
+      "valid_from": "2026-01-01",
+      "status": "calibrado con datos propios"
+    },
+    "COL": {
+      "model": "M3_horas_productivas",
+      "valid_from": "2026-01-01",
+      "status": "calibrado con datos propios"
+    },
+    "PER": {
+      "model": "M3_horas_productivas",
+      "valid_from": "2026-01-01",
+      "status": "calibrado con datos propios"
+    }
   },
   "parameters": {
-    "buffer_pct": { "MEX": 0, "COL": 0, "PER": 0, "_doc": "Excel muestra 102%/105% como rótulos; en la práctica son personas adicionales manuales" },
+    "buffer_pct": {
+      "MEX": 0,
+      "COL": 0,
+      "PER": 0,
+      "_doc": "Excel muestra 102%/105% como rótulos; en la práctica son personas adicionales manuales"
+    },
     "min_turnos_planta_activa": 8,
     "platos_incluye_canceladas": false,
     "dias_mes_base": "operativos",
-    "cobertura_umbral_suficiente": [0.95, 1.05]
+    "cobertura_umbral_suficiente": [
+      0.95,
+      1.05
+    ]
   }
 }
