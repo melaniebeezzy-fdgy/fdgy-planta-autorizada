@@ -583,7 +583,61 @@ function viewMetodologia() {
   const cal = D.calib || {};
   const ej = (() => { const c = 'MEX', x = 10000, hr = horasReq(x, c), hpp = horasProdPersona(c, m);
     return hr == null ? '' : `Ejemplo México (${mlabel(m)}): 10.000 platos → ${fmt(hr)} h productivas necesarias ÷ ${fmt(hpp, 1)} h por persona = ${fmt(hr / hpp, 2)} → <b>${requerido(x, M3(), c, m)} personas</b>.`; })();
-  $('#content').innerHTML = `
+  // ---- Explicación en lenguaje simple (con los parámetros y la calibración vigentes) ----
+  const cm = cal.MEX, hppM = horasProdPersona('MEX', m), hppC = horasProdPersona('COL', defaultMonth('COL'));
+  const ejP = 10000, ejH = cm ? cm.a + cm.b * ejP : null;
+  const simple = `
+  <div class="card guia">
+    <h3>¿Cómo se calcula la planta? <span class="hint">explicación para cualquier persona del equipo</span></h3>
+    <div class="guia-grid">
+      <div>
+        <h4>¿Qué responde esta herramienta?</h4>
+        <p>Compara, para cada cocina y cada mes, <b>cuántas personas tenemos</b> contra <b>cuántas deberíamos tener</b> según el volumen de platos que produce. Así se ve rápido dónde falta gente (déficit), dónde sobra (exceso) y si la planta que tiene aprobada People alcanza para la operación.</p>
+        <h4>Las tres plantas que verás</h4>
+        <ul>
+          <li><b>Autorizada:</b> las personas que People aprobó para cada cocina. Sale del reporte semanal de People (México y Colombia) y de Avatar (Perú).</li>
+          <li><b>Activa:</b> las personas con contrato vigente hoy (o al cierre de cada mes) según Avatar. Se actualiza sola, cada hora.</li>
+          <li><b>Sugerida:</b> las personas que el modelo recomienda según los platos que hace la cocina. Es la referencia contra la que se comparan las otras dos.</li>
+        </ul>
+        <h4>¿Qué se incluye?</h4>
+        <p>Solo <b>cocinas de delivery</b> y <b>centros de producción</b>. Puntos físicos, Cinnabon y eventos quedan fuera, según el Maestro de KPIs. Los centros de producción muestran su planta pero no tienen sugerida, porque no venden platos.</p>
+      </div>
+      <div>
+        <h4>¿Cómo se obtiene la planta sugerida? En 4 pasos</h4>
+        <ol class="pasos">
+          <li><b>Medimos cuánto trabajo real hace cada cocina.</b> Tomamos las horas que marcó el equipo en Avatar y les quitamos lo que no es producción: ${p.alimentacion_h_turno} h de alimentación y ${p.no_productivo_min_dia} minutos diarios no productivos por turno. Lo que queda son las <i>horas productivas</i>.</li>
+          <li><b>Aprendemos de las cocinas que operan bien.</b> Con los últimos ${p.calib_meses} meses vemos cuántas horas productivas necesitan las cocinas con buena calidad (IF por encima de la mediana) y sin presión de horas extra por falta de personal. Así el estándar refleja una cocina sana, no el promedio.</li>
+          <li><b>Calculamos las horas que necesita cada cocina por su volumen.</b> Toda cocina necesita unas horas fijas (jefe, segundo, apertura, cierre) más unas horas por cada plato. Por eso las cocinas grandes son más eficientes por plato que las pequeñas.</li>
+          <li><b>Convertimos horas en personas.</b> Dividimos esas horas entre lo que aporta una persona al mes según la jornada legal de su país, también sin los 30 minutos no productivos: hoy unas <b>${fmt(hppM, 0)} h en México</b> (48 h/semana) y <b>${fmt(hppC, 0)} h en Colombia</b> (42 h/semana desde julio 2026). Se redondea y ninguna cocina queda con menos de ${p.min_personas} personas.</li>
+        </ol>
+        ${ejH != null ? `<div class="ejemplo"><b>Ejemplo:</b> una cocina de México que hace <b>${fmt(ejP)} platos al mes</b> necesita unas <b>${fmt(ejH)} horas productivas</b>. Cada persona aporta ${fmt(hppM, 0)} h, entonces ${fmt(ejH)} ÷ ${fmt(hppM, 0)} = ${fmt(ejH / hppM, 1)} → <b>planta sugerida de ${requerido(ejP, M3(), 'MEX', m)} personas</b>.</div>` : ''}
+      </div>
+    </div>
+    <div class="guia-grid" style="margin-top:6px">
+      <div>
+        <h4>¿Cómo leer los resultados?</h4>
+        <ul>
+          <li><span class="chip st-deficit">Déficit</span> la cocina tiene <b>menos</b> personas activas que la sugerida: riesgo de sobrecarga, horas extra o caída de calidad.</li>
+          <li><span class="chip st-adecuada">Adecuada</span> la planta activa coincide con la sugerida.</li>
+          <li><span class="chip st-exceso">Exceso</span> la cocina tiene <b>más</b> personas que la sugerida: oportunidad de redistribuir antes de contratar.</li>
+          <li><b>Activa − Sugerida</b> dice cuántas personas faltan o sobran hoy. <b>Autorizada − Sugerida</b> dice si la planta aprobada por People alcanza: si es negativa, contratar las vacantes no basta y habría que revisar la autorización.</li>
+          <li><b>Cobertura</b> = activa ÷ autorizada: qué tanto de lo aprobado está realmente contratado.</li>
+        </ul>
+      </div>
+      <div>
+        <h4>Cosas a tener en cuenta</h4>
+        <ul>
+          <li><b>Es una referencia, no una orden.</b> La sugerida se basa en volumen y horas; no ve particularidades como una remodelación, una cocina en apertura o un cambio de menú. Úsala para priorizar conversaciones.</li>
+          <li><b>El mes en curso se proyecta.</b> Si vamos en el día ${D.rows.find(r => r.parcial)?.dias_trans ?? '—'}, los platos se llevan a mes completo para no subestimar la planta.</li>
+          <li><b>El modelo se recalibra solo cada mes</b> con datos nuevos; por eso la sugerida de una misma cocina puede moverse un poco entre meses.</li>
+          <li><b>Perú tiene pocos datos</b> para calibrar: tómalo con más cautela.</li>
+          <li>Los datos faltantes se muestran como “—”, nunca como cero. Los detalles de cada fuente están en <i>Calidad de datos</i>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="section-title" style="margin-top:4px">Detalle técnico</div>`;
+  $('#content').innerHTML = simple + `
   <div class="grid g2">
   <div class="card"><h3>Modelo 3 · Horas productivas <span class="hint">modelo por defecto</span></h3><div class="formula">1. Horas productivas reales = horas registradas en Avatar
                             − turnos × (${p.alimentacion_h_turno} h alimentación + ${p.no_productivo_min_dia} min no productivos)
