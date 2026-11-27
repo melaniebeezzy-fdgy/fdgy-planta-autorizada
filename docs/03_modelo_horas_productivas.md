@@ -15,7 +15,7 @@ Los modelos 1 y 2 siguen disponibles en la pestaña Metodología para comparar.
    - México: 48 h en 2026 (46 en 2027, 44 en 2028, 42 en 2029, 40 en 2030) → 195 h.
    - Colombia: 44 h hasta jul-2026, 42 h desde agosto (Ley 2101 de 2021) → 169 h.
    - Perú: 48 h → 195 h.
-4. **Personas requeridas** = `máx(4, REDONDEAR(horas requeridas × (1 + buffer) ÷ horas por persona))`.
+4. **Personas requeridas** = `máx(5, REDONDEAR(horas requeridas × (1 + buffer) ÷ horas por persona))`.
 
 ## Calibración al 26-nov-2026 (may–oct 2026)
 | País | Cocina-mes usadas | a (h fijas) | b (h/plato) | R² |
@@ -25,7 +25,7 @@ Los modelos 1 y 2 siguen disponibles en la pestaña Metodología para comparar.
 | Perú | 15 de 28 | 27 | 0,1433 | 0,84 |
 
 ## Parámetros editables (Metodología)
-Minutos no productivos (30), alimentación por turno (1 h), días por semana (6), mínimo por cocina (4), buffer de ausentismo (0 %), meses de calibración (6), tolerancia para "adecuada" (0).
+Minutos no productivos (30), alimentación por turno (1 h), días por semana (6), mínimo por cocina (5), buffer de ausentismo (0 %), meses de calibración (6), tolerancia para "adecuada" (0).
 
 ## Cuidados
 - Perú calibra con pocas observaciones (15); conviene revisarlo cada mes.

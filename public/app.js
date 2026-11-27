@@ -117,9 +117,11 @@ function calc(r, model) {
   o.isCP = k.tipo === 'CP' || k.type === 'PRODUCTION_CENTER';
   o.isPF = false;   // puntos físicos y Cinnabon quedan fuera del análisis (Maestro de KPIs)
   o.platosEq = r.platos == null ? null : (r.parcial ? r.platos / r.dias_trans * r.dias_mes : r.platos);
-  o.req = (o.isCP || o.isPF) ? null : requerido(o.platosEq, model || modelFor(r.c), r.c, r.m);
+  // Sin sugerida: CP, cocinas inactivas o sin operación real en el mes (menos de N platos proyectados)
+  o.sinOperacion = !o.isCP && (k.status !== 'ACTIVE' || (o.platosEq ?? 0) < (P3().platos_min_operacion ?? 0));
+  o.req = (o.isCP || o.isPF || o.sinOperacion) ? null : requerido(o.platosEq, model || modelFor(r.c), r.c, r.m);
   o.hpReal = horasProdReales(r);
-  o.hpReq = (o.isCP || o.isPF) ? null : horasReq(o.platosEq, r.c);
+  o.hpReq = (o.isCP || o.isPF || o.sinOperacion) ? null : horasReq(o.platosEq, r.c);
   o.pph = (o.hpReal && r.platos) ? r.platos / o.hpReal : null;
   o.hpPersona = horasProdPersona(r.c, r.m);
   o.act = r.act ?? null; o.aut = r.aut ?? null;
@@ -608,7 +610,7 @@ function viewMetodologia() {
           <li><b>Medimos cuánto trabajo real hace cada cocina.</b> Tomamos las horas que marcó el equipo en Avatar y les quitamos lo que no es producción: ${p.alimentacion_h_turno} h de alimentación y ${p.no_productivo_min_dia} minutos diarios no productivos por turno. Lo que queda son las <i>horas productivas</i>.</li>
           <li><b>Aprendemos de las cocinas que operan bien.</b> Con los últimos ${p.calib_meses} meses vemos cuántas horas productivas necesitan las cocinas con buena calidad (IF por encima de la mediana) y sin presión de horas extra por falta de personal. Así el estándar refleja una cocina sana, no el promedio.</li>
           <li><b>Calculamos las horas que necesita cada cocina por su volumen.</b> Toda cocina necesita unas horas fijas (jefe, segundo, apertura, cierre) más unas horas por cada plato. Por eso las cocinas grandes son más eficientes por plato que las pequeñas.</li>
-          <li><b>Convertimos horas en personas.</b> Dividimos esas horas entre lo que aporta una persona al mes según la jornada legal de su país, también sin los 30 minutos no productivos: hoy unas <b>${fmt(hppM, 0)} h en México</b> (48 h/semana) y <b>${fmt(hppC, 0)} h en Colombia</b> (42 h/semana desde julio 2026). Se redondea y ninguna cocina queda con menos de ${p.min_personas} personas.</li>
+          <li><b>Convertimos horas en personas.</b> Dividimos esas horas entre lo que aporta una persona al mes según la jornada legal de su país, también sin los 30 minutos no productivos: hoy unas <b>${fmt(hppM, 0)} h en México</b> (48 h/semana) y <b>${fmt(hppC, 0)} h en Colombia</b> (42 h/semana desde julio 2026). Se redondea y ninguna cocina queda con menos de ${p.min_personas} personas. Las cocinas inactivas o con menos de ${fmt(p.platos_min_operacion)} platos en el mes no reciben sugerida (no tienen operación real).</li>
         </ol>
         ${ejH != null ? `<div class="ejemplo"><b>Ejemplo:</b> una cocina de México que hace <b>${fmt(ejP)} platos al mes</b> necesita unas <b>${fmt(ejH)} horas productivas</b>. Cada persona aporta ${fmt(hppM, 0)} h, entonces ${fmt(ejH)} ÷ ${fmt(hppM, 0)} = ${fmt(ejH / hppM, 1)} → <b>planta sugerida de ${requerido(ejP, M3(), 'MEX', m)} personas</b>.</div>` : ''}
       </div>
@@ -656,6 +658,7 @@ function viewMetodologia() {
       <div class="f"><label>Alimentación por turno (h)</label><input type="number" id="p_al" min="0" max="2" step="0.25" value="${p.alimentacion_h_turno}"></div>
       <div class="f"><label>Días trabajados por semana</label><input type="number" id="p_ds" min="4" max="7" value="${p.dias_semana}"></div>
       <div class="f"><label>Mínimo de personas por cocina</label><input type="number" id="p_min" min="1" max="10" value="${p.min_personas}"></div>
+      <div class="f"><label>Platos mínimos para tener sugerida</label><input type="number" id="p_pmo" min="0" max="3000" step="50" value="${p.platos_min_operacion}"></div>
       <div class="f"><label>Buffer ausentismo / rotación (%)</label><input type="number" id="p_buf" min="0" max="30" step="1" value="${p.buffer_pct}"></div>
       <div class="f"><label>Meses para calibrar</label><input type="number" id="p_cm" min="2" max="12" value="${p.calib_meses}"></div>
       <div class="f"><label>Tolerancia “adecuada” (personas)</label><input type="number" id="pTol" min="0" max="3" value="${S.params.tolerancia}"></div>
@@ -684,7 +687,7 @@ IF                   = 1 − Σ órdenes con queja / Σ órdenes</div></div>
   </div>`;
   const setP = (id, key, f = Number) => { $(id).onchange = e => { P3()[key] = f(e.target.value); calibrate(); viewMetodologia(); }; };
   setP('#p_np', 'no_productivo_min_dia'); setP('#p_al', 'alimentacion_h_turno'); setP('#p_ds', 'dias_semana');
-  setP('#p_min', 'min_personas'); setP('#p_buf', 'buffer_pct'); setP('#p_cm', 'calib_meses');
+  setP('#p_min', 'min_personas'); setP('#p_pmo', 'platos_min_operacion'); setP('#p_buf', 'buffer_pct'); setP('#p_cm', 'calib_meses');
   document.querySelectorAll('select[data-mc]').forEach(sel => sel.onchange = () => { S.params.modelo[sel.dataset.mc] = sel.value; });
   $('#pTol').onchange = e => { S.params.tolerancia = Math.max(0, +e.target.value); };
 }

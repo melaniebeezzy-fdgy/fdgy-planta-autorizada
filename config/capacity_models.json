@@ -15,7 +15,7 @@
         "no_productivo_min_dia": 30,
         "alimentacion_h_turno": 1,
         "dias_semana": 6,
-        "min_personas": 4,
+        "min_personas": 5,
         "buffer_pct": 0,
         "calib_meses": 6,
         "platos_min_calib": 1500,
@@ -63,7 +63,8 @@
             }
           ]
         },
-        "_doc_jornada": "Jornada legal máxima semanal. COL Ley 2101 de 2021 (44 h desde 15-jul-2025, 42 h desde 15-jul-2026; se aplica desde el primer mes completo). MEX reforma art. 123 (48 h en 2026, -2 h por año desde 2027). PER 48 h."
+        "_doc_jornada": "Jornada legal máxima semanal. COL Ley 2101 de 2021 (44 h desde 15-jul-2025, 42 h desde 15-jul-2026; se aplica desde el primer mes completo). MEX reforma art. 123 (48 h en 2026, -2 h por año desde 2027). PER 48 h.",
+        "platos_min_operacion": 300
       }
     },
     {
