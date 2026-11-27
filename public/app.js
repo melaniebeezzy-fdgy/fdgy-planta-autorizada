@@ -138,7 +138,7 @@ function calc(r, model) {
   return o;
 }
 function rowsFor(country, month, city) {
-  return D.rows.filter(r => r.c === country && r.m === month && (!city || r.city === city))
+  return D.rows.filter(r => (country === 'ALL' || r.c === country) && r.m === month && (!city || r.city === city))
     .map(r => calc(r)).filter(r => !(S.params.sinCP && r.isCP && r.platos == null && r.act == null && r.aut == null));
 }
 function kitchenRows(o) { return o.filter(r => !r.isCP && !r.isPF); }
@@ -180,23 +180,27 @@ function aggregate(rows) {
   a.avgPlatos = a.cocinas ? a.platosEq / a.cocinas : null;
   return a;
 }
-function months(country) { return [...new Set(D.rows.filter(r => !country || r.c === country).map(r => r.m))].sort(); }
+function months(country) { return [...new Set(D.rows.filter(r => !country || country === 'ALL' || r.c === country).map(r => r.m))].sort(); }
 function defaultMonth(country) {
+  if (country === 'ALL') return Object.keys(COUNTRIES).map(c => defaultMonth(c)).sort()[0];
   const ms = months(country).filter(m => D.rows.some(r => r.c === country && r.m === m && r.act != null));
   return ms.length ? ms[ms.length - 1] : months(country).slice(-1)[0];
 }
-function cities(country) { return [...new Set(D.kitchens.filter(k => k.country === country).map(k => k.city))].sort(); }
-const isPartial = (country, m) => D.rows.some(r => r.c === country && r.m === m && r.parcial);
+function cities(country) { return [...new Set(D.kitchens.filter(k => country === 'ALL' || k.country === country).map(k => k.city))].sort(); }
+const isPartial = (country, m) => D.rows.some(r => (country === 'ALL' || r.c === country) && r.m === m && r.parcial);
 
 // ------------------------------------------------------------------ filtros
+const FLAGS = { COL: '🇨🇴', MEX: '🇲🇽', PER: '🇵🇪', ALL: '🌐' };
+const SW_NAMES = { COL: 'Colombia', MEX: 'México', PER: 'Perú', ALL: 'Global' };
 function renderFilters(opts) {
   const f = $('#filters'); let h = '';
+  const CC = opts.cc || S.country;
   if (opts.country) h += `<div class="f"><label>País</label><select id="fCountry">${Object.entries(COUNTRIES).map(([k, v]) => `<option value="${k}" ${S.country === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
   if (opts.month) {
-    const ms = months(S.country).slice().reverse();
-    h += `<div class="f"><label>Mes</label><select id="fMonth">${ms.map(m => `<option value="${m}" ${S.month === m ? 'selected' : ''}>${mlabel(m)}${isPartial(S.country, m) ? ' (parcial)' : ''}</option>`).join('')}</select></div>`;
+    const ms = months(CC).slice().reverse();
+    h += `<div class="f"><label>Mes</label><select id="fMonth">${ms.map(m => `<option value="${m}" ${S.month === m ? 'selected' : ''}>${mlabel(m)}${isPartial(CC, m) ? ' (parcial)' : ''}</option>`).join('')}</select></div>`;
   }
-  if (opts.city) h += `<div class="f"><label>Ciudad</label><select id="fCity"><option value="">Todas</option>${cities(S.country).map(c => `<option ${S.city === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>`;
+  if (opts.city) h += `<div class="f"><label>Ciudad</label><select id="fCity"><option value="">Todas</option>${cities(CC).map(c => `<option ${S.city === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>`;
   if (opts.kitchen) {
     const ks = D.kitchens.filter(k => k.country === S.country && (!S.city || k.city === S.city) && D.rows.some(r => r.k === k.id)).sort((a, b) => a.id.localeCompare(b.id));
     if (!ks.find(k => k.id === S.kitchen)) S.kitchen = ks[0]?.id;
@@ -345,15 +349,20 @@ function table(rows, id, cols = TBL_COLS, clickable = true, keepOrder = false) {
 }
 function bindTable(id, rerender) {
   document.querySelectorAll(`#${id} th`).forEach(th => th.onclick = () => { const k = th.dataset.k; if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = 1; } rerender(); });
-  document.querySelectorAll(`#${id} tr.click`).forEach(tr => tr.onclick = () => { S.kitchen = tr.dataset.k; go('cocina'); });
+  document.querySelectorAll(`#${id} tr.click`).forEach(tr => tr.onclick = () => { S.kitchen = tr.dataset.k; if (K[tr.dataset.k]) S.country = K[tr.dataset.k].country; go('cocina'); });
 }
 let paisTab = 'planta';
 function viewPais() {
-  renderFilters({ month: true, city: true });
-  const c = S.country, m = S.month;
+  const c = S.paisSel || S.country;
+  if (!months(c).includes(S.month)) S.month = defaultMonth(c);
+  renderFilters({ month: true, city: true, cc: c });
+  const m = S.month;
+  const sw = `<div class="pais-switch">${['COL', 'MEX', 'PER', 'ALL'].map(k => `<button data-sw="${k}" class="${c === k ? 'on' : ''}"><span class="flag">${FLAGS[k]}</span>${SW_NAMES[k]}</button>`).join('')}</div>`;
   const rows = rowsFor(c, m, S.city), a = aggregate(rows), p = aggregate(rowsFor(c, prevMonth(m), S.city));
   const kit = kitchenRows(rows);
   $('#content').innerHTML = `
+  ${sw}
+  ${c === 'ALL' ? `<div class="note">Vista global: suma de personas y platos de los tres países, cada cocina con la sugerida de su propio país. Para analizar un país úsalo por separado.</div>` : ''}
   ${isPartial(c, m) ? `<div class="warn">Mes parcial (datos hasta ${D.meta.corte_ventas}). Planta sugerida y productividad mensual usan platos proyectados a mes completo.</div>` : ''}
   <div class="grid g6">
     ${kpi('Autorizada cocinas', fmt(a.autBase), baseDet(a, 'aut'), C.aut)}${kpi('Activa cocinas', fmt(a.actBase), baseDet(a, 'act'), C.act)}
@@ -367,11 +376,15 @@ function viewPais() {
     <div id="tabBody"></div>
   </div>`;
   document.querySelectorAll('.tabs a').forEach(t => t.onclick = () => { paisTab = t.dataset.t; viewPais(); });
+  document.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => {
+    S.paisSel = b.dataset.sw; if (b.dataset.sw !== 'ALL') S.country = b.dataset.sw;
+    S.city = ''; S.month = defaultMonth(S.paisSel); render(); });
   const body = $('#tabBody');
 
   if (paisTab === 'planta') {
+    const cols = c === 'ALL' ? [['c', 'País', r => `${FLAGS[r.c]} ${r.c}`], ...TBL_COLS] : TBL_COLS;
     body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div class="note">Clic en una cocina para ver su ficha. Clic en un encabezado para ordenar. Faltantes se muestran como “—”, nunca como cero.</div>
-      <button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPais')}`;
+      <button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPais', cols)}`;
     bindTable('tPais', viewPais);
     $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, [['c', 'pais'], ['m', 'mes'], ['k', 'kitchen_id'], ['city', 'ciudad'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug'], [r => r.cob?.toFixed(3), 'cobertura'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona_mes'], [r => r.prodDia?.toFixed(2), 'platos_persona_dia'], [r => r.ifv?.toFixed(4), 'if'], ['extras_falta', 'horas_extra_falta_personal'], ['estado', 'estado']]);
   }
@@ -401,7 +414,7 @@ function viewPais() {
   }
   if (paisTab === 'relaciones') {
     // panel: todas las cocinas-mes del país con datos
-    const panel = D.rows.filter(r => r.c === c).map(r => calc(r)).filter(r => !r.isCP && r.gapAct != null && r.ifv != null && r.ifv < 0.999 && r.if_ord > 300 && !r.parcial);
+    const panel = D.rows.filter(r => c === 'ALL' || r.c === c).map(r => calc(r)).filter(r => !r.isCP && r.gapAct != null && r.ifv != null && r.ifv < 0.999 && r.if_ord > 300 && !r.parcial);
     const corr = (xs, ys) => { const n = xs.length; if (n < 8) return null; const mx = sum(xs, x => x) / n, my = sum(ys, y => y) / n; let sxy = 0, sx = 0, sy = 0; for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sx += (xs[i] - mx) ** 2; sy += (ys[i] - my) ** 2; } return sxy / Math.sqrt(sx * sy); };
     const r1 = corr(panel.map(r => r.gapAct / r.req), panel.map(r => r.ifv));
     const pe = panel.filter(r => r.extras_falta != null && r.horas);
@@ -716,17 +729,21 @@ function viewCalidad() {
 }
 
 // ------------------------------------------------------------------ router
-const TITLES = { resumen: 'Resumen general', pais: '', cocina: 'Detalle por cocina', simulador: 'Simulador de planta', metodologia: 'Metodología', calidad: 'Calidad de datos' };
+const TITLES = { resumen: 'Resumen general', pais: 'Planta sugerida', cocina: 'Detalle por cocina', simulador: 'Simulador de planta', metodologia: 'Metodología', calidad: 'Calidad de datos' };
 function go(view, country) {
-  S.view = view; if (view === 'pais') paisTab = 'planta'; if (country) { S.country = country; S.city = ''; S.month = defaultMonth(country); }
-  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === view && (view !== 'pais' || a.dataset.country === S.country)));
+  S.view = view; if (view === 'pais') { paisTab = 'planta'; S.paisSel = S.paisSel || S.country; }
+  if (country) { S.country = country; S.city = ''; S.month = defaultMonth(country); }
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
   render();
 }
 function render() {
   destroyCharts();
-  if (!S.month || !months(S.country).includes(S.month)) S.month = defaultMonth(S.country);
-  $('#viewTitle').textContent = S.view === 'pais' ? `Análisis · ${COUNTRIES[S.country]}` : TITLES[S.view];
-  $('#viewSub').textContent = S.view === 'pais' || S.view === 'resumen' ? `${COUNTRIES[S.country]} · ${mlabel(S.month)}${S.city ? ' · ' + S.city : ''} · Modelo: ${modelFor(S.country).name}` : '';
+  const mc = S.view === 'pais' ? (S.paisSel || S.country) : S.country;
+  if (!S.month || !months(mc).includes(S.month)) S.month = defaultMonth(mc);
+  const pc = S.paisSel || S.country;
+  $('#viewTitle').textContent = S.view === 'pais' ? 'Planta sugerida' : TITLES[S.view];
+  $('#viewSub').textContent = S.view === 'pais' ? `${SW_NAMES[pc]} · ${mlabel(S.month)}${S.city ? ' · ' + S.city : ''} · Modelo: ${modelFor(pc === 'ALL' ? 'MEX' : pc).name}`
+    : S.view === 'resumen' ? `${COUNTRIES[S.country]} · ${mlabel(S.month)}${S.city ? ' · ' + S.city : ''} · Modelo: ${modelFor(S.country).name}` : '';
   ({ resumen: viewResumen, pais: viewPais, cocina: viewCocina, simulador: viewSimulador, metodologia: viewMetodologia, calidad: viewCalidad })[S.view]();
 }
 

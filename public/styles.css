@@ -98,3 +98,9 @@ input.cell{width:64px;min-width:0;padding:3px 6px;font-size:12px;text-align:righ
 @media(max-width:1000px){.guia-grid{grid-template-columns:1fr}}
 .pasos li{margin-bottom:8px}
 .ejemplo{background:#F0F8FC;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.6;margin-top:8px}
+
+.pais-switch{display:inline-flex;gap:8px;background:var(--navy2);padding:6px;border-radius:14px;align-self:flex-start}
+.pais-switch button{display:inline-flex;align-items:center;gap:8px;background:#163556;color:#C9D6E4;border:1px solid #24496F;border-radius:10px;padding:9px 20px;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s}
+.pais-switch button:hover{background:#1D4370;color:#fff;filter:none}
+.pais-switch button.on{background:var(--cyan);border-color:var(--cyan);color:#fff;box-shadow:0 2px 8px rgba(15,158,213,.35)}
+.pais-switch .flag{font-size:16px;line-height:1}
