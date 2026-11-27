@@ -240,17 +240,17 @@ function viewResumen() {
   const comp = Object.keys(COUNTRIES).map(cc => { const mm = cc === c ? m : defaultMonth(cc); return { cc, mm, a: aggregate(rowsFor(cc, mm, '')) }; });
 
   $('#content').innerHTML = `
-  ${partial ? `<div class="warn">Mes en curso con datos hasta el ${D.meta.corte_ventas}. Los platos se proyectan a mes completo (run-rate) para calcular el requerimiento; la variación frente al mes anterior usa la proyección.</div>` : ''}
+  ${partial ? `<div class="warn">Mes en curso con datos hasta el ${D.meta.corte_ventas}. Los platos se proyectan a mes completo (run-rate) para calcular la planta sugerida; la variación frente al mes anterior usa la proyección.</div>` : ''}
   <div class="section-title">Personal</div>
   <div class="grid g4">
     ${kpi('Planta autorizada', fmt(a.aut), `${c === 'PER' ? 'Avatar (vigente)' : 'People (corte semanal)'} · incluye CP y puntos físicos`, C.aut)}
     ${kpi('Planta activa', fmt(a.act), a.act == null ? 'Sin dato de Avatar para el mes' : `Avatar · ${deltaTxt(a.act, p.act)}${a.actPeople ? ` · People: ${fmt(a.actPeople)}` : ''}`, C.act)}
-    ${kpi('Personal requerido', fmt(a.req), `${model.name.split('–')[0].trim()} · solo cocinas de delivery`, C.req)}
+    ${kpi('Planta sugerida', fmt(a.req), `${model.name.split('–')[0].trim()} · solo cocinas de delivery`, C.req)}
     ${kpi('Cobertura de planta', pct(a.cob), 'Activa / autorizada')}
   </div>
   <div class="grid g4">
-    ${kpi('Brecha activa − requerida', `<span class="${a.gapAct < 0 ? 'neg' : 'pos'}">${sgn(a.gapAct)}</span>`, `${a.nEval} cocinas con ambos datos`)}
-    ${kpi('Brecha autorizada − requerida', `<span class="${a.gapAut < 0 ? 'neg' : 'pos'}">${sgn(a.gapAut)}</span>`, 'Cocinas con autorizada')}
+    ${kpi('Brecha activa − sugerida', `<span class="${a.gapAct < 0 ? 'neg' : 'pos'}">${sgn(a.gapAct)}</span>`, `${a.nEval} cocinas con ambos datos`)}
+    ${kpi('Brecha autorizada − sugerida', `<span class="${a.gapAut < 0 ? 'neg' : 'pos'}">${sgn(a.gapAut)}</span>`, 'Cocinas con autorizada')}
     ${kpi('Vacantes pendientes', fmt(a.vac), c === 'PER' ? 'No reportadas por People' : 'Netas (People)')}
     ${kpi('Retiros del mes', fmt(a.retiros), a.retVol != null ? `Avatar · ${fmt(a.retVol)} voluntarios` : 'Avatar')}
   </div>
@@ -264,24 +264,24 @@ function viewResumen() {
   </div>
   <div class="section-title">Eficiencia</div>
   <div class="grid g2">
-    <div class="card"><h3>Distribución de cocinas según estado de planta <span class="hint">activa vs requerida · tolerancia ±${S.params.tolerancia}</span></h3>${statusStack(a)}
+    <div class="card"><h3>Distribución de cocinas según estado de planta <span class="hint">activa vs sugerida · tolerancia ±${S.params.tolerancia}</span></h3>${statusStack(a)}
       <div class="note" style="margin-top:8px">IF del periodo: <b>${pct(a.ifv, 2)}</b> · Horas extra por falta de personal: <b>${fmt(a.extrasFalta)}</b> de ${fmt(a.extras)} horas extra.</div></div>
     <div class="card"><h3>Comparativo de países <span class="hint">cada país en su último mes con planta</span></h3>
-      <div class="tbl-wrap"><table><thead><tr><th>País</th><th>Mes</th><th>Autorizada</th><th>Activa</th><th>Requerida</th><th>Brecha act−req</th><th>Platos/pers.</th><th>IF</th></tr></thead>
+      <div class="tbl-wrap"><table><thead><tr><th>País</th><th>Mes</th><th>Autorizada</th><th>Activa</th><th>Sugerida</th><th>Brecha act−sug</th><th>Platos/pers.</th><th>IF</th></tr></thead>
       <tbody>${comp.map(x => `<tr><td>${COUNTRIES[x.cc]}</td><td>${mlabel(x.mm)}</td><td>${fmt(x.a.aut)}</td><td>${fmt(x.a.act)}</td><td>${fmt(x.a.req)}</td><td class="${x.a.gapAct < 0 ? 'neg' : 'pos'}">${sgn(x.a.gapAct)}</td><td>${fmt(x.a.prod)}</td><td>${pct(x.a.ifv, 2)}</td></tr>`).join('')}</tbody></table></div>
       <div class="note">Los indicadores se calculan por país; la tabla solo los pone lado a lado.</div></div>
   </div>
   <div class="grid g2">
-    <div class="card"><h3>Planta autorizada vs activa vs requerida por ciudad</h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Requerida']])}<div class="chart-box"><canvas id="chCity"></canvas></div></div>
-    <div class="card"><h3>Evolución mensual de personal</h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Requerida', 1]])}<div class="chart-box"><canvas id="chEvo"></canvas></div></div>
+    <div class="card"><h3>Planta autorizada vs activa vs sugerida por ciudad</h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Sugerida']])}<div class="chart-box"><canvas id="chCity"></canvas></div></div>
+    <div class="card"><h3>Evolución mensual de personal</h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Sugerida', 1]])}<div class="chart-box"><canvas id="chEvo"></canvas></div></div>
   </div>
   <div class="grid g2">
     <div class="card"><h3>Volumen mensual de platos <span class="hint">mes parcial proyectado</span></h3><div class="chart-box sm"><canvas id="chVol"></canvas></div></div>
     <div class="card"><h3>Productividad: platos por persona activa (mes)</h3><div class="chart-box sm"><canvas id="chProd"></canvas></div></div>
   </div>
   <div class="grid g2">
-    <div class="card"><h3>Cocinas con mayor déficit <span class="hint">activa − requerida</span></h3>${rankBars(def, 'gapAct', C.def)}</div>
-    <div class="card"><h3>Cocinas con mayor exceso <span class="hint">activa − requerida</span></h3>${rankBars(exc, 'gapAct', C.exc)}</div>
+    <div class="card"><h3>Cocinas con mayor déficit <span class="hint">activa − sugerida</span></h3>${rankBars(def, 'gapAct', C.def)}</div>
+    <div class="card"><h3>Cocinas con mayor exceso <span class="hint">activa − sugerida</span></h3>${rankBars(exc, 'gapAct', C.exc)}</div>
   </div>`;
 
   // por ciudad
@@ -291,7 +291,7 @@ function viewResumen() {
   mkChart($('#chCity'), { type: 'bar', data: { labels: cl, datasets: [
     { label: 'Autorizada', data: cl.map(x => byCity[x].aut), backgroundColor: C.aut, borderRadius: 4, maxBarThickness: 18 },
     { label: 'Activa', data: cl.map(x => byCity[x].act), backgroundColor: C.act, borderRadius: 4, maxBarThickness: 18 },
-    { label: 'Requerida', data: cl.map(x => byCity[x].req), backgroundColor: C.req, borderRadius: 4, maxBarThickness: 18 }] },
+    { label: 'Sugerida', data: cl.map(x => byCity[x].req), backgroundColor: C.req, borderRadius: 4, maxBarThickness: 18 }] },
     options: { scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } } });
   // evolución
   const ms = months(c);
@@ -299,7 +299,7 @@ function viewResumen() {
   mkChart($('#chEvo'), { type: 'line', data: { labels: ms.map(mlabel), datasets: [
     { label: 'Autorizada', data: ev.map(x => x.aut), borderColor: C.aut, backgroundColor: C.aut, borderWidth: 2, pointRadius: 2, spanGaps: false },
     { label: 'Activa', data: ev.map(x => x.act), borderColor: C.act, backgroundColor: C.act, borderWidth: 2, pointRadius: 2 },
-    { label: 'Requerida', data: ev.map(x => x.req), borderColor: C.req, backgroundColor: C.req, borderWidth: 2, borderDash: [5, 4], pointRadius: 2 }] },
+    { label: 'Sugerida', data: ev.map(x => x.req), borderColor: C.req, backgroundColor: C.req, borderWidth: 2, borderDash: [5, 4], pointRadius: 2 }] },
     options: { scales: { x: { grid: { display: false } }, y: {} } } });
   mkChart($('#chVol'), { type: 'bar', data: { labels: ms.map(mlabel), datasets: [
     { label: 'Platos', data: ev.map(x => x.platosEq), backgroundColor: ms.map(mm => isPartial(c, mm) ? 'rgba(122,91,181,.45)' : C.vol), borderRadius: 4, maxBarThickness: 26 }] },
@@ -312,9 +312,9 @@ function viewResumen() {
 // ------------------------------------------------------------------ vista: país
 const TBL_COLS = [
   ['k', 'Cocina', r => `<b>${esc(r.k)}</b>`], ['city', 'Ciudad'],
-  ['aut', 'Autorizada'], ['act', 'Activa'], ['req', 'Requerida'],
-  ['gapAct', 'Act − Req', r => `<span class="${r.gapAct < 0 ? 'neg' : r.gapAct > 0 ? '' : 'pos'}">${sgn(r.gapAct)}</span>`],
-  ['gapAut', 'Aut − Req', r => sgn(r.gapAut)], ['cob', 'Cobertura', r => pct(r.cob, 0)], ['util', 'Utilización', r => pct(r.util, 0)],
+  ['aut', 'Autorizada'], ['act', 'Activa'], ['req', 'Sugerida'],
+  ['gapAct', 'Act − Sug', r => `<span class="${r.gapAct < 0 ? 'neg' : r.gapAct > 0 ? '' : 'pos'}">${sgn(r.gapAct)}</span>`],
+  ['gapAut', 'Aut − Sug', r => sgn(r.gapAut)], ['cob', 'Cobertura', r => pct(r.cob, 0)], ['util', 'Utilización', r => pct(r.util, 0)],
   ['vac', 'Vacantes'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['pedidos', 'Pedidos'],
   ['prodMes', 'Platos/pers.', r => fmt(r.prodMes)], ['pph', 'Pl/h prod.', r => fmt(r.pph, 1)],
   ['ifv', 'IF', r => pct(r.ifv, 2)], ['extras_falta', 'HE falta pers.'], ['estado', 'Estado', r => chip(r.estado)],
@@ -336,15 +336,15 @@ function viewPais() {
   const rows = rowsFor(c, m, S.city), a = aggregate(rows), p = aggregate(rowsFor(c, prevMonth(m), S.city));
   const kit = kitchenRows(rows);
   $('#content').innerHTML = `
-  ${isPartial(c, m) ? `<div class="warn">Mes parcial (datos hasta ${D.meta.corte_ventas}). Requerimiento y productividad mensual usan platos proyectados a mes completo.</div>` : ''}
+  ${isPartial(c, m) ? `<div class="warn">Mes parcial (datos hasta ${D.meta.corte_ventas}). Planta sugerida y productividad mensual usan platos proyectados a mes completo.</div>` : ''}
   <div class="grid g6">
-    ${kpi('Autorizada', fmt(a.aut), '', C.aut)}${kpi('Activa', fmt(a.act), deltaTxt(a.act, p.act), C.act)}${kpi('Requerida', fmt(a.req), '', C.req)}
-    ${kpi('Act − Req', `<span class="${a.gapAct < 0 ? 'neg' : 'pos'}">${sgn(a.gapAct)}</span>`, `${a.nDef} en déficit · ${a.nExc} en exceso`)}
+    ${kpi('Autorizada', fmt(a.aut), '', C.aut)}${kpi('Activa', fmt(a.act), deltaTxt(a.act, p.act), C.act)}${kpi('Sugerida', fmt(a.req), '', C.req)}
+    ${kpi('Act − Sug', `<span class="${a.gapAct < 0 ? 'neg' : 'pos'}">${sgn(a.gapAct)}</span>`, `${a.nDef} en déficit · ${a.nExc} en exceso`)}
     ${kpi('Platos', fmt(a.platosEq), isPartial(c, m) ? 'proyectado' : deltaTxt(a.platosEq, p.platosEq), C.vol)}
     ${kpi('IF', pct(a.ifv, 2), `${fmt(a.ifQ)} quejas / ${fmt(a.ifOrd)} órdenes`)}
   </div>
   <div class="card">
-    <div class="tabs">${[['planta', 'Planta y requerimiento'], ['volumen', 'Volumen'], ['productividad', 'Productividad'], ['relaciones', 'Relaciones']].map(([k, t]) => `<a data-t="${k}" class="${paisTab === k ? 'on' : ''}">${t}</a>`).join('')}</div>
+    <div class="tabs">${[['planta', 'Planta actual vs sugerida'], ['volumen', 'Volumen'], ['productividad', 'Productividad'], ['relaciones', 'Relaciones']].map(([k, t]) => `<a data-t="${k}" class="${paisTab === k ? 'on' : ''}">${t}</a>`).join('')}</div>
     <div id="tabBody"></div>
   </div>`;
   document.querySelectorAll('.tabs a').forEach(t => t.onclick = () => { paisTab = t.dataset.t; viewPais(); });
@@ -354,7 +354,7 @@ function viewPais() {
     body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div class="note">Clic en una cocina para ver su ficha. Clic en un encabezado para ordenar. Faltantes se muestran como “—”, nunca como cero.</div>
       <button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPais')}`;
     bindTable('tPais', viewPais);
-    $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, [['c', 'pais'], ['m', 'mes'], ['k', 'kitchen_id'], ['city', 'ciudad'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'requerida'], ['gapAct', 'brecha_act_req'], ['gapAut', 'brecha_aut_req'], [r => r.cob?.toFixed(3), 'cobertura'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona_mes'], [r => r.prodDia?.toFixed(2), 'platos_persona_dia'], [r => r.ifv?.toFixed(4), 'if'], ['extras_falta', 'horas_extra_falta_personal'], ['estado', 'estado']]);
+    $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, [['c', 'pais'], ['m', 'mes'], ['k', 'kitchen_id'], ['city', 'ciudad'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug'], [r => r.cob?.toFixed(3), 'cobertura'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona_mes'], [r => r.prodDia?.toFixed(2), 'platos_persona_dia'], [r => r.ifv?.toFixed(4), 'if'], ['extras_falta', 'horas_extra_falta_personal'], ['estado', 'estado']]);
   }
   if (paisTab === 'volumen') {
     body.innerHTML = `<div class="grid g2">
@@ -396,13 +396,13 @@ function viewPais() {
       ${kpi('IF por estado de planta', `${pct(ifG('deficit'), 2)} / ${pct(ifG('adecuada'), 2)} / ${pct(ifG('exceso'), 2)}`, 'déficit / adecuada / exceso')}
     </div>
     <div class="grid g2" style="margin-top:12px">
-      <div><h3 style="font-size:12px">Brecha de personal (% del requerido) vs IF · cada punto = cocina-mes</h3><div class="chart-box lg"><canvas id="chS1"></canvas></div></div>
+      <div><h3 style="font-size:12px">Brecha de personal (% de la sugerida) vs IF · cada punto = cocina-mes</h3><div class="chart-box lg"><canvas id="chS1"></canvas></div></div>
       <div><h3 style="font-size:12px">Brecha de personal vs % de horas extra por falta de personal</h3><div class="chart-box lg"><canvas id="chS2"></canvas></div></div>
     </div>
     <div class="note" style="margin-top:8px">Correlación de Pearson sobre meses completos con más de 300 órdenes; se excluyen cocinas con IF de 100 % (sin reseñas, p. ej. canales POS). Una asociación no prueba causalidad: el volumen, la mezcla de marcas, la antigüedad del equipo o la rotación pueden explicar ambos indicadores a la vez.</div>`;
     const sc = (el, pts, ylab, yfmt) => mkChart(el, { type: 'scatter', data: { datasets: [{ data: pts, backgroundColor: pts.map(p => p.x < 0 ? 'rgba(192,57,43,.55)' : p.x > 0 ? 'rgba(183,134,11,.55)' : 'rgba(46,139,87,.6)'), pointRadius: 4, pointHoverRadius: 6 }] },
       options: { interaction: { mode: 'nearest', intersect: true }, plugins: { tooltip: { callbacks: { label: ctx => `${ctx.raw.k} ${mlabel(ctx.raw.m)} · brecha ${fmt(ctx.raw.x, 0)} % · ${ylab} ${yfmt(ctx.raw.y)}` } } },
-        scales: { x: { title: { display: true, text: 'Brecha activa − requerida (% del requerido)' } }, y: { title: { display: true, text: ylab } } } } });
+        scales: { x: { title: { display: true, text: 'Brecha activa − sugerida (% de la sugerida)' } }, y: { title: { display: true, text: ylab } } } } });
     sc($('#chS1'), panel.map(r => ({ x: r.gapAct / r.req * 100, y: r.ifv * 100, k: r.k, m: r.m })), 'IF %', v => fmt(v, 2) + ' %');
     sc($('#chS2'), pe.map(r => ({ x: r.gapAct / r.req * 100, y: r.extras_falta / r.horas * 100, k: r.k, m: r.m })), 'HE falta personal %', v => fmt(v, 2) + ' %');
   }
@@ -426,16 +426,16 @@ function diagnostico(cur, prev, hist) {
     if (Math.abs(d) >= 0.03) out.push(`La productividad por persona ${d > 0 ? 'aumentó' : 'disminuyó'} ${pct(Math.abs(d))} (${fmt(prev.prodMes)} → ${fmt(cur.prodMes)} platos/persona/mes).`);
   }
   if (cur.gapAct != null) {
-    if (cur.gapAct < 0) out.push(`La cocina opera con <b>${Math.abs(cur.gapAct)} persona(s) menos</b> de las requeridas por el modelo (${cur.act} activas vs ${cur.req} requeridas).`);
-    else if (cur.gapAct > 0) out.push(`La planta activa supera el requerimiento en <b>${cur.gapAct} persona(s)</b> (${cur.act} vs ${cur.req}).`);
-    else out.push(`La planta activa coincide con el requerimiento del modelo (${cur.req}).`);
-    if (prev?.gapAct != null && prev.gapAct !== cur.gapAct) out.push(`La brecha frente al requerimiento pasó de ${sgn(prev.gapAct)} a ${sgn(cur.gapAct)}.`);
+    if (cur.gapAct < 0) out.push(`La cocina opera con <b>${Math.abs(cur.gapAct)} persona(s) menos</b> de las sugeridas por el modelo (${cur.act} activas vs ${cur.req} sugeridas).`);
+    else if (cur.gapAct > 0) out.push(`La planta activa supera la planta sugerida en <b>${cur.gapAct} persona(s)</b> (${cur.act} vs ${cur.req}).`);
+    else out.push(`La planta activa coincide con la planta sugerida por el modelo (${cur.req}).`);
+    if (prev?.gapAct != null && prev.gapAct !== cur.gapAct) out.push(`La brecha frente a la sugerida pasó de ${sgn(prev.gapAct)} a ${sgn(cur.gapAct)}.`);
   } else out.push('No hay planta activa reportada para este mes, por lo que no se evalúa la brecha.');
   if (cur.hpReal != null && cur.hpReq != null && !cur.parcial) {
     const d = cur.hpReal / cur.hpReq - 1;
     if (Math.abs(d) >= 0.05) out.push(`La cocina registró ${fmt(cur.hpReal)} horas productivas frente a ${fmt(cur.hpReq)} que pide el modelo para su volumen (${d > 0 ? '+' : ''}${pct(d, 0)}): ${d > 0 ? 'usa más horas que una cocina de referencia para producir lo mismo' : 'produce su volumen con menos horas que la referencia, posible sobrecarga'}.`);
   }
-  if (cur.gapAut != null && cur.gapAut < 0) out.push(`La planta autorizada (${cur.aut}) está por debajo del requerimiento: ajustar solo la contratación no cerraría la brecha; habría que revisar la autorización.`);
+  if (cur.gapAut != null && cur.gapAut < 0) out.push(`La planta autorizada (${cur.aut}) está por debajo de la sugerida: ajustar solo la contratación no cerraría la brecha; habría que revisar la autorización.`);
   if (cur.vac > 0) out.push(`Hay ${cur.vac} vacante(s) abierta(s) frente a la planta autorizada.`);
   if (cur.ifv != null && prev?.ifv != null) {
     const d = (cur.ifv - prev.ifv) * 100;
@@ -463,7 +463,7 @@ function viewCocina() {
   $('#content').innerHTML = `
   <div class="grid g5">
     ${kpi('Planta autorizada', fmt(c.aut), c.aut_src ? `Fuente: ${c.aut_src}` : '', C.aut)}${kpi('Planta activa', fmt(c.act), `${c.act_src === 'avatar' ? 'Avatar' : ''}${c.act_people != null ? ` · People: ${fmt(c.act_people)}` : ''} ${deltaTxt(c.act, prev?.act)}`, C.act)}
-    ${kpi('Personal requerido', (c.isCP || c.isPF) ? 'n/a' : fmt(c.req), (c.isCP || c.isPF) ? 'El modelo aplica solo a cocinas de delivery' : `Platos mes: ${fmt(c.platosEq)}`, C.req)}
+    ${kpi('Planta sugerida', (c.isCP || c.isPF) ? 'n/a' : fmt(c.req), (c.isCP || c.isPF) ? 'El modelo aplica solo a cocinas de delivery' : `Platos mes: ${fmt(c.platosEq)}`, C.req)}
     ${kpi('Diferencia act − req', `<span class="${c.gapAct < 0 ? 'neg' : 'pos'}">${sgn(c.gapAct)}</span>`, c.estado ? chip(c.estado) : '')}
     ${kpi('Cobertura', pct(c.cob, 0), 'Activa / autorizada')}
   </div>
@@ -472,24 +472,24 @@ function viewCocina() {
     ${kpi('Pedidos', fmt(c.pedidos), c.dias ? `${c.dias} días con venta` : '')}
     ${kpi('Platos por persona', fmt(c.prodMes), `${fmt(c.prodDia, 1)} por día`)}
     ${kpi('IF', pct(c.ifv, 2), c.if_quejas != null ? `${fmt(c.if_quejas)} quejas` : '')}
-    ${kpi('Horas productivas', fmt(c.hpReal), c.hpReq != null ? `Requeridas: ${fmt(c.hpReq)} · ${fmt(c.pph, 1)} platos/h` : '')}
+    ${kpi('Horas productivas', fmt(c.hpReal), c.hpReq != null ? `Necesarias: ${fmt(c.hpReq)} · ${fmt(c.pph, 1)} platos/h` : '')}
   </div>
   <div class="card"><h3>Diagnóstico automático <span class="hint">generado con los datos del periodo</span></h3><div class="diag">${diagnostico(cur, prev, hist.filter(h => h.m <= S.month))}</div></div>
   <div class="grid g2">
-    <div class="card"><h3>Histórico de personal</h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Requerida', 1]])}<div class="chart-box"><canvas id="chH1"></canvas></div></div>
+    <div class="card"><h3>Histórico de personal</h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Sugerida', 1]])}<div class="chart-box"><canvas id="chH1"></canvas></div></div>
     <div class="card"><h3>Platos terminados por mes <span class="hint">barra clara = mes parcial proyectado</span></h3><div class="chart-box"><canvas id="chH2"></canvas></div></div>
   </div>
   <div class="grid g2">
     <div class="card"><h3>Productividad (platos por persona activa, mes)</h3><div class="chart-box sm"><canvas id="chH3"></canvas></div></div>
     <div class="card"><h3>Marcas del mes <span class="hint">por pedidos</span></h3><div class="bars-h">${mk.map(x => `<div class="row"><span title="${esc(x.marca)}">${esc(x.marca)}</span><div class="track"><div class="fill" style="width:${x.pedidos / (mk[0]?.pedidos || 1) * 100}%;background:${C.act}"></div></div><b style="text-align:right">${pct(x.pedidos / totMk, 0)}</b></div>`).join('') || '<div class="muted">Sin ventas</div>'}</div></div>
   </div>
-  <div class="card"><h3>Detalle mensual <button class="ghost" id="dlK">Descargar CSV</button></h3>${table(hist.slice().reverse(), 'tK', [['m', 'Mes', r => `${mlabel(r.m)}${r.parcial ? '<span class="badge p">parcial</span>' : ''}`], ['aut', 'Autorizada'], ['act', 'Activa'], ['req', 'Requerida'], ['gapAct', 'Act − Req', r => sgn(r.gapAct)], ['vac', 'Vacantes'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['pedidos', 'Pedidos'], ['prodMes', 'Pl/pers.', r => fmt(r.prodMes)], ['ifv', 'IF', r => pct(r.ifv, 2)], ['extras_falta', 'HE falta pers.'], ['estado', 'Estado', r => chip(r.estado)]], false, true)}</div>`;
-  $('#dlK').onclick = () => downloadCSV(`cocina_${kid}.csv`, hist, [['m', 'mes'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'requerida'], ['gapAct', 'brecha'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona'], [r => r.ifv?.toFixed(4), 'if'], ['estado', 'estado']]);
+  <div class="card"><h3>Detalle mensual <button class="ghost" id="dlK">Descargar CSV</button></h3>${table(hist.slice().reverse(), 'tK', [['m', 'Mes', r => `${mlabel(r.m)}${r.parcial ? '<span class="badge p">parcial</span>' : ''}`], ['aut', 'Autorizada'], ['act', 'Activa'], ['req', 'Sugerida'], ['gapAct', 'Act − Sug', r => sgn(r.gapAct)], ['vac', 'Vacantes'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['pedidos', 'Pedidos'], ['prodMes', 'Pl/pers.', r => fmt(r.prodMes)], ['ifv', 'IF', r => pct(r.ifv, 2)], ['extras_falta', 'HE falta pers.'], ['estado', 'Estado', r => chip(r.estado)]], false, true)}</div>`;
+  $('#dlK').onclick = () => downloadCSV(`cocina_${kid}.csv`, hist, [['m', 'mes'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona'], [r => r.ifv?.toFixed(4), 'if'], ['estado', 'estado']]);
   const lab = hist.map(h => mlabel(h.m));
   mkChart($('#chH1'), { type: 'line', data: { labels: lab, datasets: [
     { label: 'Autorizada', data: hist.map(h => h.aut), borderColor: C.aut, backgroundColor: C.aut, borderWidth: 2, pointRadius: 2, stepped: 'middle' },
     { label: 'Activa', data: hist.map(h => h.act), borderColor: C.act, backgroundColor: C.act, borderWidth: 2, pointRadius: 3 },
-    { label: 'Requerida', data: hist.map(h => h.req), borderColor: C.req, backgroundColor: C.req, borderWidth: 2, borderDash: [5, 4], pointRadius: 2 }] },
+    { label: 'Sugerida', data: hist.map(h => h.req), borderColor: C.req, backgroundColor: C.req, borderWidth: 2, borderDash: [5, 4], pointRadius: 2 }] },
     options: { scales: { x: { grid: { display: false } }, y: { beginAtZero: false, ticks: { precision: 0 } } } } });
   mkChart($('#chH2'), { type: 'bar', data: { labels: lab, datasets: [{ label: 'Platos', data: hist.map(h => h.platosEq), backgroundColor: hist.map(h => h.parcial ? 'rgba(122,91,181,.45)' : C.vol), borderRadius: 4, maxBarThickness: 26 }] },
     options: { scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } } });
@@ -522,7 +522,7 @@ function viewSimulador() {
       <div class="f"><label>Escenario</label><select id="sScen">${['conservador', 'base', 'optimista', 'personalizado'].map(s => `<option ${sim.scenario === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
       <div class="f"><label>Crecimiento platos %</label><input type="number" id="sG" step="0.5" value="${sim.growth}"></div>
       <div class="f"><label>Meses adelante</label><input type="number" id="sM" min="1" max="12" value="${sim.months}"></div>
-      <div class="f"><label>Modelo de requerimiento</label><select id="sModel">${D.models.models.map(m => `<option value="${m.id}" ${model.id === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
+      <div class="f"><label>Modelo de planta sugerida</label><select id="sModel">${D.models.models.map(m => `<option value="${m.id}" ${model.id === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
       <div class="f"><label>&nbsp;</label><button class="ghost" id="sReset">Restablecer ajustes por cocina</button></div>
       <div class="f"><label>&nbsp;</label><button id="sDl">Descargar escenario</button></div>
     </div>
@@ -530,21 +530,21 @@ function viewSimulador() {
   </div>
   <div class="grid g6">
     ${kpi('Platos proyectados', fmt(T(r => r.proj)), `Base ${fmt(T(r => r.platosBase))}`, C.vol)}
-    ${kpi('Personas requeridas', fmt(T(r => r.req)), `Actual ${fmt(T(r => r.reqBase))} · ${sgn(T(r => r.req) - T(r => r.reqBase))}`, C.req)}
+    ${kpi('Personas sugeridas', fmt(T(r => r.req)), `Actual ${fmt(T(r => r.reqBase))} · ${sgn(T(r => r.req) - T(r => r.reqBase))}`, C.req)}
     ${kpi('Personas activas', fmt(tAct), 'Con ajustes del escenario', C.act)}
     ${kpi('Planta autorizada', fmt(T(r => r.aut)), '', C.aut)}
     ${kpi('Déficit / exceso', `<span class="${tAct - tReqA < 0 ? 'neg' : 'pos'}">${sgn(tAct - tReqA)}</span>`, `${res.filter(r => r.gap < 0).length} cocinas en déficit`)}
     ${kpi('Productividad esperada', fmt(tAct ? sumN(res.filter(r => r.act), r => r.proj) / tAct : null), 'platos/persona/mes')}
   </div>
   <div class="card"><h3>Resultado por cocina <span class="hint">edita “Crec. %” o “Activa sim.” para ajustar una cocina</span></h3>
-  <div class="tbl-wrap"><table><thead><tr><th class="l">Cocina</th><th class="l">Ciudad</th><th>Platos base</th><th>Crec. %</th><th>Platos proy.</th><th>Req. actual</th><th>Req. proy.</th><th>Δ req.</th><th>Autorizada</th><th>Activa sim.</th><th>Act − Req</th><th>Aut − Req</th><th>Pl/pers. proy.</th></tr></thead>
+  <div class="tbl-wrap"><table><thead><tr><th class="l">Cocina</th><th class="l">Ciudad</th><th>Platos base</th><th>Crec. %</th><th>Platos proy.</th><th>Sug. actual</th><th>Sug. proy.</th><th>Δ sug.</th><th>Autorizada</th><th>Activa sim.</th><th>Act − Sug</th><th>Aut − Sug</th><th>Pl/pers. proy.</th></tr></thead>
   <tbody>${res.sort((a, b) => (a.gap ?? 99) - (b.gap ?? 99)).map(r => `<tr><td class="l"><b>${esc(r.k)}</b></td><td class="l">${esc(r.city)}</td><td>${fmt(r.platosBase)}</td>
     <td><input class="cell" type="number" step="0.5" data-g="${esc(r.k)}" value="${(r.g * 100).toFixed(1)}" style="${sim.perK[r.k] != null ? 'border-color:#7A5BB5' : ''}"></td>
     <td>${fmt(r.proj)}</td><td>${fmt(r.reqBase)}</td><td>${fmt(r.req)}</td><td>${sgn(r.req - r.reqBase)}</td><td>${fmt(r.aut)}</td>
     <td><input class="cell" type="number" step="1" data-a="${esc(r.k)}" value="${r.act ?? ''}" style="${sim.actOverride[r.k] != null ? 'border-color:#7A5BB5' : ''}"></td>
     <td class="${r.gap < 0 ? 'neg' : ''}">${sgn(r.gap)}</td><td>${sgn(r.gapAut)}</td><td>${fmt(r.prod)}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="card"><h3>Comparación de escenarios (mismo mes de proyección)</h3>
-    <div class="tbl-wrap"><table><thead><tr><th class="l">Escenario</th><th>Crecimiento</th><th>Platos</th><th>Requeridas (${esc(model.id)})</th><th>Activas actuales</th><th>Brecha</th><th>Solicitud neta*</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table><thead><tr><th class="l">Escenario</th><th>Crecimiento</th><th>Platos</th><th>Sugeridas (${esc(model.id)})</th><th>Activas actuales</th><th>Brecha</th><th>Solicitud neta*</th></tr></thead><tbody>
     ${Object.entries(SCEN).map(([n, g]) => { const rq = sum(rows, r => requerido(r.platosEq * (1 + g), model, c, target)); const ac = sumN(rows, r => r.act); const rqA = sum(rows.filter(r => r.act != null), r => requerido(r.platosEq * (1 + g), model, c, target)); const need = sum(rows.filter(r => r.act != null), r => Math.max(0, requerido(r.platosEq * (1 + g), model, c, target) - r.act));
       return `<tr><td class="l">${n}</td><td>${pct(g, 0)}</td><td>${fmt(sum(rows, r => r.platosEq * (1 + g)))}</td><td>${fmt(rq)}</td><td>${fmt(ac)}</td><td class="${ac - rqA < 0 ? 'neg' : 'pos'}">${sgn(ac - rqA)}</td><td>${fmt(need)}</td></tr>`; }).join('')}
     </tbody></table></div><div class="note">*Solicitud neta = suma de déficits por cocina, sin compensar con excesos de otras cocinas (la redistribución se evalúa aparte).</div></div>`;
@@ -556,7 +556,7 @@ function viewSimulador() {
   $('#sReset').onclick = () => { sim.perK = {}; sim.actOverride = {}; viewSimulador(); };
   document.querySelectorAll('input[data-g]').forEach(i => i.onchange = () => { sim.perK[i.dataset.g] = +i.value; viewSimulador(); });
   document.querySelectorAll('input[data-a]').forEach(i => i.onchange = () => { sim.actOverride[i.dataset.a] = i.value === '' ? null : +i.value; viewSimulador(); });
-  $('#sDl').onclick = () => downloadCSV(`escenario_${c}_${target}.csv`, res, [['k', 'kitchen_id'], ['city', 'ciudad'], [r => r.platosBase?.toFixed(0), 'platos_base'], [r => (r.g * 100).toFixed(1), 'crecimiento_pct'], [r => r.proj?.toFixed(0), 'platos_proyectados'], ['reqBase', 'requeridas_actual'], ['req', 'requeridas_proyectadas'], ['aut', 'autorizada'], ['act', 'activa_simulada'], ['gap', 'brecha_act_req'], ['gapAut', 'brecha_aut_req']]);
+  $('#sDl').onclick = () => downloadCSV(`escenario_${c}_${target}.csv`, res, [['k', 'kitchen_id'], ['city', 'ciudad'], [r => r.platosBase?.toFixed(0), 'platos_base'], [r => (r.g * 100).toFixed(1), 'crecimiento_pct'], [r => r.proj?.toFixed(0), 'platos_proyectados'], ['reqBase', 'sugeridas_actual'], ['req', 'sugeridas_proyectadas'], ['aut', 'autorizada'], ['act', 'activa_simulada'], ['gap', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug']]);
 }
 
 // ------------------------------------------------------------------ vista: metodología
@@ -565,7 +565,7 @@ function viewMetodologia() {
   const ms = D.models.models, p = P3(), m = defaultMonth('MEX');
   const cal = D.calib || {};
   const ej = (() => { const c = 'MEX', x = 10000, hr = horasReq(x, c), hpp = horasProdPersona(c, m);
-    return hr == null ? '' : `Ejemplo México (${mlabel(m)}): 10.000 platos → ${fmt(hr)} h productivas requeridas ÷ ${fmt(hpp, 1)} h por persona = ${fmt(hr / hpp, 2)} → <b>${requerido(x, M3(), c, m)} personas</b>.`; })();
+    return hr == null ? '' : `Ejemplo México (${mlabel(m)}): 10.000 platos → ${fmt(hr)} h productivas necesarias ÷ ${fmt(hpp, 1)} h por persona = ${fmt(hr / hpp, 2)} → <b>${requerido(x, M3(), c, m)} personas</b>.`; })();
   $('#content').innerHTML = `
   <div class="grid g2">
   <div class="card"><h3>Modelo 3 · Horas productivas <span class="hint">modelo por defecto</span></h3><div class="formula">1. Horas productivas reales = horas registradas en Avatar
@@ -576,7 +576,7 @@ function viewMetodologia() {
    % horas extra por falta de personal ≤ mediana)
 3. Horas productivas por persona/mes =
    (jornada legal semanal − ${p.dias_semana} días × ${p.no_productivo_min_dia} min) × 52/12
-4. Requerida = máx(${p.min_personas}, REDONDEAR(horas requeridas × (1 + ${p.buffer_pct} %) ÷ horas por persona))</div>
+4. Sugerida = máx(${p.min_personas}, REDONDEAR(horas necesarias × (1 + ${p.buffer_pct} %) ÷ horas por persona))</div>
   <p class="note">${ej}</p>
   <p class="note"><b>a</b> son las horas fijas de una cocina (jefe, segundo, apertura y cierre); <b>b</b> son las horas que agrega cada plato. Así el modelo refleja las economías de escala: las cocinas grandes producen más platos por hora.</p></div>
   <div class="card"><h3>Parámetros <span class="hint">recalculan toda la sesión</span></h3>
@@ -595,10 +595,10 @@ function viewMetodologia() {
   </div>
   <div class="card"><h3>Calibración vigente por país</h3><div class="tbl-wrap"><table><thead><tr><th class="l">País</th><th class="l">Meses</th><th>Cocina-mes usadas</th><th>Horas fijas (a)</th><th>Horas por plato (b)</th><th>Platos por hora marginal</th><th>Platos/h prod. (benchmark)</th><th>R²</th><th>Jornada ${mlabel(m)}</th><th>H prod. por persona</th></tr></thead>
     <tbody>${Object.keys(COUNTRIES).map(c => { const k = cal[c]; return k ? `<tr><td class="l">${COUNTRIES[c]}</td><td class="l">${mlabel(k.meses[0])} – ${mlabel(k.meses.slice(-1)[0])}</td><td>${k.n} de ${k.nTotal}</td><td>${fmt(k.a)}</td><td>${fmt(k.b, 4)}</td><td>${fmt(1 / k.b, 1)}</td><td>${fmt(k.pph, 2)}</td><td>${fmt(k.r2, 2)}</td><td>${jornadaSemanal(c, defaultMonth(c))} h</td><td>${fmt(horasProdPersona(c, defaultMonth(c)), 1)}</td></tr>` : `<tr><td class="l">${COUNTRIES[c]}</td><td colspan="9" class="l muted">Sin datos suficientes para calibrar</td></tr>`; }).join('')}</tbody></table></div>
-    <p class="note">${p._doc_jornada || ''} El benchmark usa las cocinas que operan bien (calidad y sin presión de horas extra), por lo que el requerimiento refleja cómo trabaja una cocina sana, no el promedio.</p></div>
+    <p class="note">${p._doc_jornada || ''} El benchmark usa las cocinas que operan bien (calidad y sin presión de horas extra), por lo que la planta sugerida refleja cómo trabaja una cocina sana, no el promedio.</p></div>
   <div class="card"><h3>Otras fórmulas</h3><div class="formula">Platos del mes        = Σ unidades principales de pedidos Finalized (order_items)
 Mes en curso         = platos / días transcurridos × días del mes
-Brecha vs requerido  = activa − requerida      (negativo = déficit)
+Brecha vs sugerida   = activa − sugerida      (negativo = déficit)
 Cobertura de planta  = activa / autorizada
 Platos/hora prod.    = platos / horas productivas reales
 Platos/persona (mes) = platos_mes / activa
@@ -608,8 +608,8 @@ IF                   = 1 − Σ órdenes con queja / Σ órdenes</div></div>
   <div class="grid g2">
     <div class="card"><h3>Fuentes</h3><table><tbody>${Object.entries(D.meta.fuentes).map(([k, v]) => `<tr><td class="l">${k.replace('_', ' ')}</td><td class="l" style="white-space:normal">${esc(v)}</td></tr>`).join('')}</tbody></table>
       <p class="note">Datos generados: ${D.meta.generado} · Ventas hasta ${D.meta.corte_ventas}.</p></div>
-    <div class="card"><h3>Buffers y On Time</h3><p class="note"><b>102 % / 105 %:</b> People autoriza personas adicionales por novedades (&lt; 102/105 %, incapacidad + 30 días, preventivos/litigios); no se suman a la planta autorizada. Si quieres que el requerimiento ya incluya ausentismo, usa el parámetro “Buffer”.</p>
-      <p class="note"><b>On Time:</b> no entra en el cálculo de requerimiento.</p></div>
+    <div class="card"><h3>Buffers y On Time</h3><p class="note"><b>102 % / 105 %:</b> People autoriza personas adicionales por novedades (&lt; 102/105 %, incapacidad + 30 días, preventivos/litigios); no se suman a la planta autorizada. Si quieres que la planta sugerida ya incluya ausentismo, usa el parámetro “Buffer”.</p>
+      <p class="note"><b>On Time:</b> no entra en el cálculo de la planta sugerida.</p></div>
   </div>`;
   const setP = (id, key, f = Number) => { $(id).onchange = e => { P3()[key] = f(e.target.value); calibrate(); viewMetodologia(); }; };
   setP('#p_np', 'no_productivo_min_dia'); setP('#p_al', 'alimentacion_h_turno'); setP('#p_ds', 'dias_semana');
