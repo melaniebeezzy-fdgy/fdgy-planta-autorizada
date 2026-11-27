@@ -26,7 +26,7 @@ async function load() {
   const { desde, hasta } = ventana();
   const Q = queries(desde, hasta);
   const t0 = Date.now();
-  const names = ['kitchens', 'volumen', 'if', 'turnos', 'canal', 'marca_c', 'marca_k', 'autorizada', 'corte'];
+  const names = ['kitchens', 'volumen', 'if', 'turnos', 'canal', 'marca_c', 'marca_k', 'autorizada', 'activos', 'retiros', 'corte'];
   const results = await Promise.all(names.map(n => run(Q[n])));
   const raw = Object.fromEntries(names.map((n, i) => [n, results[i]]));
   const corte = String(raw.corte[0]?.corte || hasta).slice(0, 10);

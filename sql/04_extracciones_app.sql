@@ -51,3 +51,19 @@ SELECT country, kitchen_id, area_name,
 FROM fdgy_views.authorized_staff
 WHERE status = 'ACTIVE' AND country IN ('COL','PER')
 GROUP BY 1, 2, 3;
+
+-- data/raw/avatar_activos.csv  (la API genera la lista de meses; aquí ejemplo con 2 meses)
+SELECT u.country, c.m, u.kitchen_id, COUNT(*) AS activos
+FROM (SELECT '2026-10-01'::date AS m, '2026-10-31'::date AS corte
+      UNION ALL SELECT '2026-11-01'::date, '2026-11-26'::date) c
+JOIN fdgy_views.avatar_users u ON u.start_date <= c.corte AND (u.termination_date IS NULL OR u.termination_date > c.corte)
+WHERE u.country IN ('MEX','COL','PER') AND u.area IN ('COCINA','PUNTO FÍSICO','CENTRO DE PRODUCCIÓN') AND COALESCE(u.kitchen_id, '') <> ''
+GROUP BY 1, 2, 3;
+
+-- data/raw/avatar_retiros.csv
+SELECT country, DATE_TRUNC('month', termination_date)::date AS m, kitchen_id,
+       COUNT(*) AS retiros, SUM(CASE WHEN termination_type = 'VOLUNTARY' THEN 1 ELSE 0 END) AS ret_vol
+FROM fdgy_views.avatar_users
+WHERE termination_date >= '2025-10-01' AND termination_date < '2026-11-27'
+  AND country IN ('MEX','COL','PER') AND area IN ('COCINA','PUNTO FÍSICO','CENTRO DE PRODUCCIÓN') AND COALESCE(kitchen_id, '') <> ''
+GROUP BY 1, 2, 3;

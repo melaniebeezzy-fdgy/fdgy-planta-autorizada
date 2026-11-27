@@ -28,7 +28,8 @@ for (const l of mk.values()) {
   l.sort((a, b) => b.pedidos - a.pedidos).slice(0, 8).forEach(r => marca_k.push({ ...r, gmv_k: g }));
 }
 const raw = { kitchens: csv('kitchens.csv'), volumen: csv('volumen.csv'), if: csv('if.csv'), turnos: csv('turnos.csv'), canal: csv('canal.csv'),
-  marca_c: [...mc.values()], marca_k, autorizada: csv('autorizada_avatar_col_per.csv') };
+  marca_c: [...mc.values()], marca_k, autorizada: csv('autorizada_avatar_col_per.csv'),
+  activos: csv('avatar_activos.csv'), retiros: csv('avatar_retiros.csv') };
 const people = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/people.json'), 'utf8'));
 const models = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/capacity_models.json'), 'utf8'));
 const data = buildData(raw, people, models, corte, { origen: 'estatico' });

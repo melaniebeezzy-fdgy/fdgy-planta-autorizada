@@ -12,7 +12,7 @@ navegador ── GET /api/data ──► función serverless (Vercel) ──► 
 * Las credenciales solo existen en las variables de entorno de Vercel; el navegador recibe JSON agregado por cocina y mes.
 * `/api/data` agrega todo en SQL (9 consultas en paralelo) y se cachea 1 h (memoria + CDN, `stale-while-revalidate` 24 h).
 * `/api/health` prueba la conexión sin exponer credenciales.
-* Ventas, IF, horas, marcas, canales, catálogo y autorizada de COL/PER se leen **en vivo**. La planta de People (MEX completa; activos y retiros de COL/PER) viene de `data/people.json` y se actualiza con el pipeline.
+* Ventas, IF, horas, marcas, canales, catálogo, **planta activa y retiros (Avatar)** y autorizada de PER se leen **en vivo**. La planta autorizada y vacantes de People (MEX y COL) vienen de `data/people.json` y se actualizan con el pipeline.
 
 ### Variables de entorno (Vercel → Settings → Environment Variables)
 | Variable | Valor |
@@ -64,10 +64,11 @@ Requisitos locales: Python 3.10+ con `openpyxl`, y Node 18+.
 | Platos, pedidos, marcas, canales | Redshift `orders_consolidado` + `order_items` (unidades principales, pedidos Finalized) |
 | IF | Redshift `ontime_infull_order` (1 − órdenes con queja / órdenes) |
 | Horas y horas extra por falta de personal | Redshift `shifts` (Avatar) |
-| Planta autorizada y activa MEX, vacantes, retiros | People – Reporte People México 2026 (Data Vacantes MX, Bitácora 2026) |
-| Planta autorizada, activa y vacantes COL | People – Reporte People Colombia 2026 (Data Vacantes CO, cortes semanales) |
-| Retiros COL / PER y activos PER | People – Informes de Rotación Cocinas Col / Perú 2026 |
+| **Planta activa (3 países)** | Redshift `avatar_users` (Avatar, en vivo): contratos vigentes al cierre de cada mes; mes en curso a ayer. Áreas cocina, punto físico y CP |
+| **Retiros (3 países)** | Redshift `avatar_users`: fecha y tipo de retiro |
+| Planta autorizada y vacantes MEX / COL | People – Reportes People México y Colombia 2026 (Data Vacantes, cortes semanales) |
 | Planta autorizada PER | Avatar (`authorized_staff`, vigente; sin histórico) |
+| Activos People (referencia) | Se muestran como comparación junto al dato de Avatar |
 
 ## Modelo de requerimiento
 `config/capacity_models.json`. Por defecto, Modelo 1: `ROUND(0.000449 × platos_mes + 3.61)`, regresión de planta activa vs platos de las cocinas de México (oct-2025). Configurable por país desde la pestaña Metodología. Ver `docs/` para la auditoría completa.

@@ -146,7 +146,8 @@ function aggregate(rows) {
   const a = {
     aut: sumN(rows, r => r.aut), act: sumN(rows, r => r.act),
     req: sumN(kit, r => r.req), platos: sumN(kit, r => r.platos), platosEq: sumN(kit, r => r.platosEq),
-    pedidos: sumN(kit, r => r.pedidos), vac: sumN(rows, r => r.vac), retiros: sumN(rows, r => r.retiros),
+    pedidos: sumN(kit, r => r.pedidos), vac: sumN(rows, r => r.vac), retiros: sumN(rows, r => r.retiros), retVol: sumN(rows, r => r.ret_vol),
+    actPeople: sumN(rows, r => r.act_people),
     cocinas: kit.filter(r => r.platos).length,
     ifOrd: sum(kit, r => r.if_ord), ifQ: sum(kit, r => r.if_quejas),
     extras: sumN(rows, r => r.extras), extrasFalta: sumN(rows, r => r.extras_falta), horas: sumN(rows, r => r.horas),
@@ -242,16 +243,16 @@ function viewResumen() {
   ${partial ? `<div class="warn">Mes en curso con datos hasta el ${D.meta.corte_ventas}. Los platos se proyectan a mes completo (run-rate) para calcular el requerimiento; la variación frente al mes anterior usa la proyección.</div>` : ''}
   <div class="section-title">Personal</div>
   <div class="grid g4">
-    ${kpi('Planta autorizada', fmt(a.aut), `${c === 'MEX' ? 'People (corte semanal)' : 'Avatar (vigente)'} · incluye CP y puntos físicos`, C.aut)}
-    ${kpi('Planta activa', fmt(a.act), a.act == null ? 'Sin reporte de People para el mes' : deltaTxt(a.act, p.act), C.act)}
+    ${kpi('Planta autorizada', fmt(a.aut), `${c === 'PER' ? 'Avatar (vigente)' : 'People (corte semanal)'} · incluye CP y puntos físicos`, C.aut)}
+    ${kpi('Planta activa', fmt(a.act), a.act == null ? 'Sin dato de Avatar para el mes' : `Avatar · ${deltaTxt(a.act, p.act)}${a.actPeople ? ` · People: ${fmt(a.actPeople)}` : ''}`, C.act)}
     ${kpi('Personal requerido', fmt(a.req), `${model.name.split('–')[0].trim()} · solo cocinas de delivery`, C.req)}
     ${kpi('Cobertura de planta', pct(a.cob), 'Activa / autorizada')}
   </div>
   <div class="grid g4">
     ${kpi('Brecha activa − requerida', `<span class="${a.gapAct < 0 ? 'neg' : 'pos'}">${sgn(a.gapAct)}</span>`, `${a.nEval} cocinas con ambos datos`)}
     ${kpi('Brecha autorizada − requerida', `<span class="${a.gapAut < 0 ? 'neg' : 'pos'}">${sgn(a.gapAut)}</span>`, 'Cocinas con autorizada')}
-    ${kpi('Vacantes pendientes', fmt(a.vac), c === 'MEX' ? 'Netas (People)' : 'No reportadas por People')}
-    ${kpi('Retiros del mes', fmt(a.retiros), c === 'MEX' ? 'Bitácora People' : 'Informe de rotación')}
+    ${kpi('Vacantes pendientes', fmt(a.vac), c === 'PER' ? 'No reportadas por People' : 'Netas (People)')}
+    ${kpi('Retiros del mes', fmt(a.retiros), a.retVol != null ? `Avatar · ${fmt(a.retVol)} voluntarios` : 'Avatar')}
   </div>
   <div class="section-title">Operación</div>
   <div class="grid g5">
@@ -461,7 +462,7 @@ function viewCocina() {
   const c = cur || {};
   $('#content').innerHTML = `
   <div class="grid g5">
-    ${kpi('Planta autorizada', fmt(c.aut), c.aut_src ? `Fuente: ${c.aut_src}` : '', C.aut)}${kpi('Planta activa', fmt(c.act), deltaTxt(c.act, prev?.act), C.act)}
+    ${kpi('Planta autorizada', fmt(c.aut), c.aut_src ? `Fuente: ${c.aut_src}` : '', C.aut)}${kpi('Planta activa', fmt(c.act), `${c.act_src === 'avatar' ? 'Avatar' : ''}${c.act_people != null ? ` · People: ${fmt(c.act_people)}` : ''} ${deltaTxt(c.act, prev?.act)}`, C.act)}
     ${kpi('Personal requerido', (c.isCP || c.isPF) ? 'n/a' : fmt(c.req), (c.isCP || c.isPF) ? 'El modelo aplica solo a cocinas de delivery' : `Platos mes: ${fmt(c.platosEq)}`, C.req)}
     ${kpi('Diferencia act − req', `<span class="${c.gapAct < 0 ? 'neg' : 'pos'}">${sgn(c.gapAct)}</span>`, c.estado ? chip(c.estado) : '')}
     ${kpi('Cobertura', pct(c.cob, 0), 'Activa / autorizada')}
@@ -656,7 +657,7 @@ function render() {
 }
 
 async function loadData() {
-  // 1) API en vivo (Redshift + People); 2) respaldo estático si la API falla o no está configurada
+  // 1) API en vivo (Redshift: ventas, IF, horas, Avatar; + autorizada de People); 2) respaldo estático si la API falla o no está configurada
   try {
     const r = await fetch('/api/data');
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detalle || `HTTP ${r.status}`);
@@ -673,7 +674,7 @@ loadData().then(d => {
   calibrate();
   S.month = defaultMonth(S.country);
   const live = d.meta.origen === 'redshift';
-  $('#sideFoot').innerHTML = `<span style="color:${live ? '#5DD39E' : '#F1C40F'}">●</span> ${live ? 'En vivo · Redshift' : 'Respaldo estático'}<br>Ventas hasta ${d.meta.corte_ventas}<br>Actualizado ${String(d.meta.generado).replace('T', ' ')} UTC<br>People: ${String(d.meta.people_generado || '').slice(0, 10)}`;
+  $('#sideFoot').innerHTML = `<span style="color:${live ? '#5DD39E' : '#F1C40F'}">●</span> ${live ? 'En vivo · Redshift' : 'Respaldo estático'}<br>Ventas hasta ${d.meta.corte_ventas}<br>Actualizado ${String(d.meta.generado).replace('T', ' ')} UTC<br>Planta activa: Avatar · Autorizada: People`;
   if (!live) d.quality.unshift({ nivel: 'alta', pais: 'TODOS', msg: `La API no respondió (${d.meta.error_api || 'sin detalle'}); se muestran los datos estáticos del ${d.meta.corte_ventas}.` });
   document.querySelectorAll('#nav a').forEach(a => a.onclick = () => go(a.dataset.view, a.dataset.country));
   render();
