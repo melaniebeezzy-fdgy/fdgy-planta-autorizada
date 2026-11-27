@@ -1,0 +1,713 @@
+{
+ "generado": "2026-11-27",
+ "fuente": "Excellence | Maestro de KPIs · Kitchen List",
+ "excluir": [
+  "Punto Físico",
+  "Cinnabon",
+  "Otro"
+ ],
+ "kitchens": {
+  "01 CP LIMA": {
+   "country": "PER",
+   "ciudad": "Lima",
+   "status": "ACTIVE",
+   "tipo": "CP"
+  },
+  "01 DOCTORES": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "01 SAN ISIDRO": {
+   "country": "PER",
+   "ciudad": "Lima",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "01 USAQUEN": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "02 PARQUE 93": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "02 SAN ANGEL": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "03 CHAPINERO": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "03 LA MOLINA": {
+   "country": "PER",
+   "ciudad": "Lima",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "03 POLANCO": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "04 ACOPIO BOG": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "CP"
+  },
+  "04 LA ALBORADA": {
+   "country": "PER",
+   "ciudad": "Lima",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "04 SANTA FE": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "05 COAPA": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "06 COLINA": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "06 SATELITE": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "06 SURQUILLO": {
+   "country": "PER",
+   "ciudad": "Lima",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "08 ANDES": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "08 GONZALES PRADA": {
+   "country": "PER",
+   "ciudad": "Lima",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "09 ACOPIO MED": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "ACTIVE",
+   "tipo": "CP"
+  },
+  "09 CHURUBUSCO": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "10 SAN JERONIMO": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "11 AZCAPOTZALCO": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "11 MANILA": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "12 DEL VALLE": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "12 LAURELES": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "13 CHIA": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "13 TEC": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "14 ENVIGADO": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "14 JARDINES": {
+   "country": "MEX",
+   "ciudad": "Guadalajara",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "15 ENGATIVA": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "15 LINDAVISTA": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "16 PEDREGAL": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "17 CUMBRES": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "18 BELLO": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "19 LA CALMA": {
+   "country": "MEX",
+   "ciudad": "Guadalajara",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "20 ESMERALDA": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "21 SANTA TERESITA": {
+   "country": "MEX",
+   "ciudad": "Guadalajara",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "22 SAN NICOLAS": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "22 SANTA MONICA": {
+   "country": "COL",
+   "ciudad": "Cali",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "23 SANTA CATARINA": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "24 METEPEC": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "24 SAN FERNANDO": {
+   "country": "COL",
+   "ciudad": "Cali",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "25 TABACHINES": {
+   "country": "MEX",
+   "ciudad": "Guadalajara",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "26 CIUDAD JUDICIAL": {
+   "country": "MEX",
+   "ciudad": "Puebla",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "27 IZTAPALAPA": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "28 CARRETERA NACIONA": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "28 PEREIRA": {
+   "country": "COL",
+   "ciudad": "Pereira",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "29 ITAGUI": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "30 LINCOLN": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "31 MONTEJO": {
+   "country": "MEX",
+   "ciudad": "Merida",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "32 BARRANQUILLA": {
+   "country": "COL",
+   "ciudad": "Barranquilla",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "33 CARTAGENA": {
+   "country": "COL",
+   "ciudad": "Cartagena",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "34 TLAQUEPAQUE": {
+   "country": "MEX",
+   "ciudad": "Guadalajara",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "36 VILLA DEL PRADO": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "37 CANEK": {
+   "country": "MEX",
+   "ciudad": "Merida",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "38 KENNEDY": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "38 SALTILLO CENTRO": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "62 FONTANAR": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "39 MONTERREY CENTRO": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "39 SALVIO": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "40 JARDINES DEL VALL": {
+   "country": "MEX",
+   "ciudad": "Guadalajara",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "41 VOLCANES": {
+   "country": "MEX",
+   "ciudad": "Puebla",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "42 CABECERA": {
+   "country": "COL",
+   "ciudad": "Bucaramanga",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "42 CP CDMX": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "CP"
+  },
+  "43 CP MONTERREY": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "ACTIVE",
+   "tipo": "CP"
+  },
+  "44 CP GUADALAJARA": {
+   "country": "MEX",
+   "ciudad": "Guadalajara",
+   "status": "ACTIVE",
+   "tipo": "CP"
+  },
+  "45 ESTADIO": {
+   "country": "MEX",
+   "ciudad": "Guadalajara",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "45 VERAGUAS": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "63 ARKADIA": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "64 JARDIN PLAZA": {
+   "country": "COL",
+   "ciudad": "Cali",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "46 INGENIO": {
+   "country": "COL",
+   "ciudad": "Cali",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "50 CHICO": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Punto Físico"
+  },
+  "51 SAMARA": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Punto Físico"
+  },
+  "52 MANACAR": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Punto Físico"
+  },
+  "53 LONDRES": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Punto Físico"
+  },
+  "02 SURCO": {
+   "country": "PER",
+   "ciudad": "Lima",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "54 CENTR INTERLOMAS": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Punto Físico"
+  },
+  "05 LOS OLIVOS": {
+   "country": "PER",
+   "ciudad": "Lima",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "34 BAQ SUR": {
+   "country": "COL",
+   "ciudad": "Barranquilla",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "55 AMSTERDAM": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Punto Físico"
+  },
+  "07 SALITRE": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "02 PINHEIROS": {
+   "country": "COL",
+   "ciudad": "",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "35 FONTIBON": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "23 CIUDAD JARDIN": {
+   "country": "COL",
+   "ciudad": "Cali",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "08 INTERLOMAS": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "18 BUENAVISTA": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "01 SANTA CECILIA": {
+   "country": "COL",
+   "ciudad": "",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "55 TITAN": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cinnabon"
+  },
+  "07 SAN PEDRO": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "19 LLANOGRANDE": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "23 SANTA CATALINA": {
+   "country": "COL",
+   "ciudad": "",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "16 SUBA": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "20 ACOPIO CA": {
+   "country": "COL",
+   "ciudad": "Cali",
+   "status": "INACTIVE",
+   "tipo": "CP"
+  },
+  "03 LAPA": {
+   "country": "COL",
+   "ciudad": "",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "30 ACOPIO BAQ": {
+   "country": "COL",
+   "ciudad": "Barranquilla",
+   "status": "INACTIVE",
+   "tipo": "CP"
+  },
+  "56 SANTAFE BOG": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cinnabon"
+  },
+  "29 SALTILLO NORTE": {
+   "country": "MEX",
+   "ciudad": "Monterrey",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "33 CAUCEL": {
+   "country": "MEX",
+   "ciudad": "Merida",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "40 ACOPIO BUC": {
+   "country": "COL",
+   "ciudad": "Bucaramanga",
+   "status": "INACTIVE",
+   "tipo": "CP"
+  },
+  "17 EVENTOS BOGOTA": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Otro"
+  },
+  "35 LAS AGUILAS": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "57 SANTAFE MED": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "ACTIVE",
+   "tipo": "Cinnabon"
+  },
+  "58 VIVA MED": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "59 NUESTRO BOGOTA": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "61 CHICO CINNABON": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Punto Físico"
+  },
+  "65 CALLE 109": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Punto Físico"
+  },
+  "66 PLAZA CLARO CINNA": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cinnabon"
+  },
+  "67 PLAZA CLARO COURT": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "INACTIVE",
+   "tipo": "Cocina"
+  },
+  "69 ARRECIFE": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "71 CEDRITOS": {
+   "country": "COL",
+   "ciudad": "Bogotá",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "56 NARVARTE": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Punto Físico"
+  },
+  "72 WE WORK": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "ACTIVE",
+   "tipo": "Punto Físico"
+  },
+  "73 SABANETA": {
+   "country": "COL",
+   "ciudad": "Medellín",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "74 RIOMAR": {
+   "country": "COL",
+   "ciudad": "Barranquilla",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "57 QUERETARO CENTRO": {
+   "country": "MEX",
+   "ciudad": "Querétaro",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "60 TOLUCA CENTRO": {
+   "country": "MEX",
+   "ciudad": "Ciudad de México",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  },
+  "75 BOCAGRANDE": {
+   "country": "COL",
+   "ciudad": "Cartagena",
+   "status": "ACTIVE",
+   "tipo": "Cocina"
+  }
+ }
+}

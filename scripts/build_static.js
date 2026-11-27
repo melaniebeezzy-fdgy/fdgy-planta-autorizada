@@ -32,6 +32,7 @@ const raw = { kitchens: csv('kitchens.csv'), volumen: csv('volumen.csv'), if: cs
   activos: csv('avatar_activos.csv'), retiros: csv('avatar_retiros.csv') };
 const people = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/people.json'), 'utf8'));
 const models = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/capacity_models.json'), 'utf8'));
-const data = buildData(raw, people, models, corte, { origen: 'estatico' });
+const master = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/kitchen_master.json'), 'utf8'));
+const data = buildData(raw, people, models, corte, { origen: 'estatico' }, master);
 fs.writeFileSync(path.join(ROOT, 'public/data.json'), JSON.stringify(data));
 console.log('rows', data.rows.length, 'kitchens', data.kitchens.length, 'bytes', fs.statSync(path.join(ROOT, 'public/data.json')).size);

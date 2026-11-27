@@ -53,6 +53,11 @@ Resumen general · México · Colombia · Perú (planta, volumen, productividad,
      python pipeline/extract_people_col_per.py ~/Downloads/Rotacion_Col.xlsx ~/Downloads/Rotacion_Peru.xlsx   # retiros COL/PER y activos PER
      python pipeline/build_data.py --corte AAAA-MM-DD   # people.json + respaldo estático (opcional --corte)
      ```
+* **Listado de cocinas (Maestro de KPIs → hoja Kitchen List):** define qué es Cocina, CP, Punto Físico o Cinnabon.
+  Puntos físicos, Cinnabon y eventos quedan **fuera del análisis**. Si cambia el listado: descargar la hoja como CSV y
+     ```bash
+     python pipeline/build_kitchen_master.py ~/Downloads/Kitchen_List.csv   # genera data/kitchen_master.json
+     ```
   3. `git add . && git commit -m "People <mes>" && git push` → Vercel redeploya solo.
 * **Respaldo estático** (`public/data.json`): se regenera desde `data/raw/*.csv` con `node scripts/build_static.js AAAA-MM-DD` (consultas en `sql/04_extracciones_app.sql`). Solo se usa si la API falla.
 

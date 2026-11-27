@@ -4,7 +4,7 @@
   "outputDirectory": "public",
   "cleanUrls": true,
   "functions": {
-    "api/data.js": { "maxDuration": 60, "memory": 1024, "includeFiles": "{data/people.json,config/capacity_models.json}" },
+    "api/data.js": { "maxDuration": 60, "memory": 1024, "includeFiles": "{data/people.json,data/kitchen_master.json,config/capacity_models.json}" },
     "api/health.js": { "maxDuration": 20 }
   },
   "headers": [

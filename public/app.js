@@ -78,7 +78,7 @@ function calibrate() {
   const p = P3(), out = {};
   for (const c of Object.keys(COUNTRIES)) {
     const ms = [...new Set(D.rows.filter(r => r.c === c && !r.parcial && r.turnos).map(r => r.m))].sort().slice(-p.calib_meses);
-    const base = D.rows.filter(r => r.c === c && ms.includes(r.m) && !r.parcial && K[r.k]?.type === 'KITCHEN' && K[r.k]?.area !== 'PUNTO FÍSICO'
+    const base = D.rows.filter(r => r.c === c && ms.includes(r.m) && !r.parcial && K[r.k]?.tipo === 'Cocina'
       && r.platos >= p.platos_min_calib && r.turnos && r.if_ord)
       .map(r => ({ k: r.k, m: r.m, x: r.platos, y: horasProdReales(r), ifv: 1 - r.if_quejas / r.if_ord, ef: (r.extras_falta || 0) / r.horas }))
       .filter(o => o.y > 0);
@@ -114,8 +114,8 @@ function calc(r, model) {
   const k = K[r.k] || {};
   const o = Object.assign({}, r);
   o.name = k.name; o.type = k.type; o.city = k.city;
-  o.isCP = k.type === 'PRODUCTION_CENTER';
-  o.isPF = k.area === 'PUNTO FÍSICO';
+  o.isCP = k.tipo === 'CP' || k.type === 'PRODUCTION_CENTER';
+  o.isPF = false;   // puntos físicos y Cinnabon quedan fuera del análisis (Maestro de KPIs)
   o.platosEq = r.platos == null ? null : (r.parcial ? r.platos / r.dias_trans * r.dias_mes : r.platos);
   o.req = (o.isCP || o.isPF) ? null : requerido(o.platosEq, model || modelFor(r.c), r.c, r.m);
   o.hpReal = horasProdReales(r);

@@ -8,6 +8,7 @@ const { queries } = require('../lib/queries');
 const { buildData } = require('../lib/build');
 const people = require('../data/people.json');
 const models = require('../config/capacity_models.json');
+const master = require('../data/kitchen_master.json');
 
 const TTL = 60 * 60 * 1000;
 let cache = { at: 0, data: null, pending: null };
@@ -30,7 +31,7 @@ async function load() {
   const results = await Promise.all(names.map(n => run(Q[n])));
   const raw = Object.fromEntries(names.map((n, i) => [n, results[i]]));
   const corte = String(raw.corte[0]?.corte || hasta).slice(0, 10);
-  return buildData(raw, people, models, corte, { origen: 'redshift', ventana: { desde, hasta }, consulta_ms: Date.now() - t0 });
+  return buildData(raw, people, models, corte, { origen: 'redshift', ventana: { desde, hasta }, consulta_ms: Date.now() - t0 }, master);
 }
 
 module.exports = async (req, res) => {
