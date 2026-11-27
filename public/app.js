@@ -160,6 +160,14 @@ function aggregate(rows) {
   a.gapAct = withAll.length ? a.actK - a.reqK : null;
   const withAut = kit.filter(r => r.aut != null && r.req != null);
   a.gapAut = withAut.length ? sumN(withAut, r => r.aut) - sumN(withAut, r => r.req) : null;
+  // Base comparable con la sugerida: solo cocinas que tienen planta sugerida (con ventas en el mes)
+  const base = kit.filter(r => r.req != null);
+  a.autBase = sumN(base, r => r.aut); a.actBase = sumN(base, r => r.act);
+  const cps = rows.filter(r => r.isCP);
+  a.autCP = sumN(cps, r => r.aut); a.actCP = sumN(cps, r => r.act);
+  const otros = kit.filter(r => r.req == null && (r.aut || r.act));
+  a.autOtros = sumN(otros, r => r.aut); a.actOtros = sumN(otros, r => r.act);
+  a.otrosTxt = otros.map(r => `${r.k} (${r.aut ?? 0} aut / ${r.act ?? 0} act)`).join(', ');
   a.cob = (a.act != null && a.aut) ? a.act / a.aut : null;
   const kp = kit.filter(r => r.act && r.platosEq);
   a.prod = kp.length ? sum(kp, r => r.platosEq) / sum(kp, r => r.act) : null;              // ratio de totales
@@ -203,6 +211,14 @@ function renderFilters(opts) {
 function kpi(label, value, detail = '', color = null) {
   return `<div class="kpi ${color ? 'bar' : ''}" style="${color ? `--c:${color}` : ''}"><div class="l">${label}</div><div class="v">${value}</div><div class="d">${detail}</div></div>`;
 }
+/** Detalle de cómo se llega del total del país a la base de cocinas comparable con la sugerida. */
+function baseDet(a, f) {
+  const tot = a[f], cp = a[f + 'CP'], ot = a[f + 'Otros'];
+  const parts = [];
+  if (cp) parts.push(`CP ${fmt(cp)}`);
+  if (ot) parts.push(`<span title="${esc(a.otrosTxt)}">sin ventas/apertura ${fmt(ot)}</span>`);
+  return `Total ${fmt(tot)}${parts.length ? ' = cocinas + ' + parts.join(' + ') : ''}`;
+}
 const chip = e => `<span class="chip st-${e}">${{ deficit: 'Déficit', adecuada: 'Adecuada', exceso: 'Exceso', pendiente: 'Pendiente' }[e]}</span>`;
 function deltaTxt(cur, prev, isPct = false) {
   if (cur == null || prev == null || prev === 0) return '';
@@ -243,8 +259,8 @@ function viewResumen() {
   ${partial ? `<div class="warn">Mes en curso con datos hasta el ${D.meta.corte_ventas}. Los platos se proyectan a mes completo (run-rate) para calcular la planta sugerida; la variación frente al mes anterior usa la proyección.</div>` : ''}
   <div class="section-title">Personal</div>
   <div class="grid g4">
-    ${kpi('Planta autorizada', fmt(a.aut), `${c === 'PER' ? 'Avatar (vigente)' : 'People (corte semanal)'} · incluye CP y puntos físicos`, C.aut)}
-    ${kpi('Planta activa', fmt(a.act), a.act == null ? 'Sin dato de Avatar para el mes' : `Avatar · ${deltaTxt(a.act, p.act)}${a.actPeople ? ` · People: ${fmt(a.actPeople)}` : ''}`, C.act)}
+    ${kpi('Planta autorizada · cocinas', fmt(a.autBase), `${c === 'PER' ? 'Avatar' : 'People'} · ${baseDet(a, 'aut')}`, C.aut)}
+    ${kpi('Planta activa · cocinas', fmt(a.actBase), a.act == null ? 'Sin dato de Avatar para el mes' : `Avatar · ${baseDet(a, 'act')}`, C.act)}
     ${kpi('Planta sugerida', fmt(a.req), `${model.name.split('–')[0].trim()} · solo cocinas de delivery`, C.req)}
     ${kpi('Cobertura de planta', pct(a.cob), 'Activa / autorizada')}
   </div>
@@ -338,7 +354,8 @@ function viewPais() {
   $('#content').innerHTML = `
   ${isPartial(c, m) ? `<div class="warn">Mes parcial (datos hasta ${D.meta.corte_ventas}). Planta sugerida y productividad mensual usan platos proyectados a mes completo.</div>` : ''}
   <div class="grid g6">
-    ${kpi('Autorizada', fmt(a.aut), '', C.aut)}${kpi('Activa', fmt(a.act), deltaTxt(a.act, p.act), C.act)}${kpi('Sugerida', fmt(a.req), '', C.req)}
+    ${kpi('Autorizada cocinas', fmt(a.autBase), baseDet(a, 'aut'), C.aut)}${kpi('Activa cocinas', fmt(a.actBase), baseDet(a, 'act'), C.act)}
+    ${kpi('Sugerida', fmt(a.req), `Aut − Sug: <b class="${a.gapAut < 0 ? 'neg' : 'pos'}">${sgn(a.gapAut)}</b>`, C.req)}
     ${kpi('Act − Sug', `<span class="${a.gapAct < 0 ? 'neg' : 'pos'}">${sgn(a.gapAct)}</span>`, `${a.nDef} en déficit · ${a.nExc} en exceso`)}
     ${kpi('Platos', fmt(a.platosEq), isPartial(c, m) ? 'proyectado' : deltaTxt(a.platosEq, p.platosEq), C.vol)}
     ${kpi('IF', pct(a.ifv, 2), `${fmt(a.ifQ)} quejas / ${fmt(a.ifOrd)} órdenes`)}
