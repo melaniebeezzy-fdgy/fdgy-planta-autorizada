@@ -75,15 +75,24 @@ function horasProdPersona(country, month) {
   const p = P3(), sem = 52 / 12;
   return (jornadaSemanal(country, month) - p.dias_semana * p.no_productivo_min_dia / 60) * sem;
 }
+/** Peso del tiempo por marca (0 = platos simples, 1 = platos ponderados por complejidad). */
+const PESO = () => ((P3().tiempos?.peso_pct ?? 100) / 100);
+/** Factor de complejidad del mix de marcas de una cocina-mes: platos ponderados ÷ platos (1 si no hay tiempos). */
+const mixFactor = r => (r.platos_pond != null && r.platos) ? r.platos_pond / r.platos : 1;
+/** Multiplicador que se aplica a los platos para el modelo de horas, según el peso configurado. */
+const mixMult = r => 1 - PESO() + PESO() * mixFactor(r);
 const horasProdReales = r => (r.horas != null && r.turnos) ? r.horas - r.turnos * noProdTurno() : null;
 /** Calibra por país: horas_productivas = a + b × platos, con OLS sobre cocina-mes de buen desempeño. */
 function calibrate() {
   const p = P3(), out = {};
+  const ols = (pts) => { const n = pts.length, mx = pts.reduce((s, o) => s + o.x, 0) / n, my = pts.reduce((s, o) => s + o.y, 0) / n;
+    let sxy = 0, sxx = 0, syy = 0; for (const o of pts) { sxy += (o.x - mx) * (o.y - my); sxx += (o.x - mx) ** 2; syy += (o.y - my) ** 2; }
+    return { b: sxy / sxx, a: my - sxy / sxx * mx, r2: sxy * sxy / (sxx * syy) }; };
   for (const c of Object.keys(COUNTRIES)) {
     const ms = [...new Set(D.rows.filter(r => r.c === c && !r.parcial && r.turnos).map(r => r.m))].sort().slice(-p.calib_meses);
     const base = D.rows.filter(r => r.c === c && ms.includes(r.m) && !r.parcial && K[r.k]?.tipo === 'Cocina'
       && r.platos >= p.platos_min_calib && r.turnos && r.if_ord)
-      .map(r => ({ k: r.k, m: r.m, x: r.platos, y: horasProdReales(r), ifv: 1 - r.if_quejas / r.if_ord, ef: (r.extras_falta || 0) / r.horas }))
+      .map(r => ({ k: r.k, m: r.m, x: r.platos * mixMult(r), x0: r.platos, x1: r.platos_pond ?? r.platos, y: horasProdReales(r), ifv: 1 - r.if_quejas / r.if_ord, ef: (r.extras_falta || 0) / r.horas }))
       .filter(o => o.y > 0);
     const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
     const mIf = med(base.map(o => o.ifv)), mEf = med(base.map(o => o.ef));
@@ -94,7 +103,8 @@ function calibrate() {
     const mx = sample.reduce((s, o) => s + o.x, 0) / n, my = sample.reduce((s, o) => s + o.y, 0) / n;
     let sxy = 0, sxx = 0, syy = 0; for (const o of sample) { sxy += (o.x - mx) * (o.y - my); sxx += (o.x - mx) ** 2; syy += (o.y - my) ** 2; }
     const b = sxy / sxx, a = my - b * mx;
-    out[c] = { a, b, n, nTotal: base.length, r2: sxy * sxy / (sxx * syy), meses: ms, criterio, mIf, mEf,
+    const f0 = ols(sample.map(o => ({ x: o.x0, y: o.y }))), f1 = ols(sample.map(o => ({ x: o.x1, y: o.y })));
+    out[c] = { a, b, n, nTotal: base.length, r2: sxy * sxy / (sxx * syy), r2Simple: f0.r2, r2Pond: f1.r2, meses: ms, criterio, mIf, mEf,
       pph: sample.reduce((s, o) => s + o.x, 0) / sample.reduce((s, o) => s + o.y, 0) };
   }
   D.calib = out;
@@ -122,9 +132,13 @@ function calc(r, model) {
   o.platosEq = r.platos == null ? null : (r.parcial ? r.platos / r.dias_trans * r.dias_mes : r.platos);
   // Sin sugerida: CP, cocinas inactivas o sin operación real en el mes (menos de N platos proyectados)
   o.sinOperacion = !o.isCP && (k.status !== 'ACTIVE' || (o.platosEq ?? 0) < (P3().platos_min_operacion ?? 0));
-  o.req = (o.isCP || o.isPF || o.sinOperacion) ? null : requerido(o.platosEq, model || modelFor(r.c), r.c, r.m);
+  const mdl = model || modelFor(r.c);
+  o.factorMix = r.platos_pond != null && r.platos ? r.platos_pond / r.platos : null;
+  // platos que usa el modelo de horas: proyectados a mes completo y ponderados por el tiempo estándar de cada marca
+  o.platosModelo = o.platosEq == null ? null : o.platosEq * mixMult(r);
+  o.req = (o.isCP || o.isPF || o.sinOperacion) ? null : requerido(mdl.type === 'horas' ? o.platosModelo : o.platosEq, mdl, r.c, r.m);
   o.hpReal = horasProdReales(r);
-  o.hpReq = (o.isCP || o.isPF || o.sinOperacion) ? null : horasReq(o.platosEq, r.c);
+  o.hpReq = (o.isCP || o.isPF || o.sinOperacion) ? null : horasReq(o.platosModelo, r.c);
   o.pph = (o.hpReal && r.platos) ? r.platos / o.hpReal : null;
   o.hpPersona = horasProdPersona(r.c, r.m);
   o.act = r.act ?? null; o.aut = r.aut ?? null;
@@ -272,7 +286,7 @@ const TBL_COLS = [
   ['aut', 'Autorizada'], ['act', 'Activa'], ['req', 'Sugerida'],
   ['gapAct', 'Act − Sug', r => `<span class="${r.gapAct < 0 ? 'neg' : r.gapAct > 0 ? '' : 'pos'}">${sgn(r.gapAct)}</span>`],
   ['gapAut', 'Aut − Sug', r => sgn(r.gapAut)], ['cob', 'Cobertura', r => pct(r.cob, 0)], ['util', 'Utilización', r => pct(r.util, 0)],
-  ['vac', 'Vacantes'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['pedidos', 'Pedidos'],
+  ['vac', 'Vacantes'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['factorMix', 'Complejidad', r => r.factorMix == null ? '<span class="na">—</span>' : `×${fmt(r.factorMix, 2)}`], ['pedidos', 'Pedidos'],
   ['prodMes', 'Platos/pers.', r => fmt(r.prodMes)], ['pph', 'Pl/h prod.', r => fmt(r.pph, 1)],
   ['ifv', 'IF', r => pct(r.ifv, 2)], ['extras_falta', 'HE falta pers.'], ['estado', 'Estado', r => chip(r.estado)],
 ];
@@ -339,7 +353,7 @@ function viewSimulador() {
   const res = rows.map(r => {
     const g = sim.perK[r.k] != null ? sim.perK[r.k] / 100 : sim.growth / 100;
     const proj = r.platosEq * (1 + g);
-    const req = requerido(proj, model, c, target);
+    const req = requerido(model.type === 'horas' ? proj * mixMult(r) : proj, model, c, target);
     const act = sim.actOverride[r.k] != null ? sim.actOverride[r.k] : r.act;
     return { k: r.k, city: r.city, platosBase: r.platosEq, g, proj, reqBase: r.req, req, act, aut: r.aut,
       gap: act != null ? act - req : null, gapAut: r.aut != null ? r.aut - req : null, prod: act ? proj / act : null, prodBase: r.prodMes };
@@ -376,7 +390,7 @@ function viewSimulador() {
     <td class="${r.gap < 0 ? 'neg' : ''}">${sgn(r.gap)}</td><td>${sgn(r.gapAut)}</td><td>${fmt(r.prod)}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="card"><h3>Comparación de escenarios (mismo mes de proyección)</h3>
     <div class="tbl-wrap"><table><thead><tr><th class="l">Escenario</th><th>Crecimiento</th><th>Platos</th><th>Sugeridas (${esc(model.id)})</th><th>Activas actuales</th><th>Brecha</th><th>Solicitud neta*</th></tr></thead><tbody>
-    ${Object.entries(SCEN).map(([n, g]) => { const rq = sum(rows, r => requerido(r.platosEq * (1 + g), model, c, target)); const ac = sumN(rows, r => r.act); const rqA = sum(rows.filter(r => r.act != null), r => requerido(r.platosEq * (1 + g), model, c, target)); const need = sum(rows.filter(r => r.act != null), r => Math.max(0, requerido(r.platosEq * (1 + g), model, c, target) - r.act));
+    ${Object.entries(SCEN).map(([n, g]) => { const rq = sum(rows, r => requerido(r.platosEq * (1 + g) * (model.type === 'horas' ? mixMult(r) : 1), model, c, target)); const ac = sumN(rows, r => r.act); const rqA = sum(rows.filter(r => r.act != null), r => requerido(r.platosEq * (1 + g) * (model.type === 'horas' ? mixMult(r) : 1), model, c, target)); const need = sum(rows.filter(r => r.act != null), r => Math.max(0, requerido(r.platosEq * (1 + g) * (model.type === 'horas' ? mixMult(r) : 1), model, c, target) - r.act));
       return `<tr><td class="l">${n}</td><td>${pct(g, 0)}</td><td>${fmt(sum(rows, r => r.platosEq * (1 + g)))}</td><td>${fmt(rq)}</td><td>${fmt(ac)}</td><td class="${ac - rqA < 0 ? 'neg' : 'pos'}">${sgn(ac - rqA)}</td><td>${fmt(need)}</td></tr>`; }).join('')}
     </tbody></table></div><div class="note">*Solicitud neta = suma de déficits por cocina, sin compensar con excesos de otras cocinas (la redistribución se evalúa aparte).</div></div>`;
 
@@ -397,8 +411,14 @@ function viewMetodologia() {
   const ms = D.models.models, p = P3(), m = defaultMonth('MEX');
   const cal = D.calib || {};
   const ej = (() => { const c = 'MEX', x = 10000, hr = horasReq(x, c), hpp = horasProdPersona(c, m);
-    return hr == null ? '' : `Ejemplo México (${mlabel(m)}): 10.000 platos → ${fmt(hr)} h productivas necesarias ÷ ${fmt(hpp, 1)} h por persona = ${fmt(hr / hpp, 2)} → <b>${requerido(x, M3(), c, m)} personas</b>.`; })();
+    return hr == null ? '' : `Ejemplo México (${mlabel(m)}): 10.000 platos estándar → ${fmt(hr)} h productivas necesarias ÷ ${fmt(hpp, 1)} h por persona = ${fmt(hr / hpp, 2)} → <b>${requerido(x, M3(), c, m)} personas</b>.`; })();
   // ---- Explicación en lenguaje simple (con los parámetros y la calibración vigentes) ----
+  const tmEj = (() => {
+    const L = (D.tiempos?.marcas || []).filter(x => x.c === 'COL' && x.usada).sort((a, b) => b.platos_ok - a.platos_ok).slice(0, 12);
+    if (L.length < 2) return '';
+    const lento = L.reduce((a, b) => b.factor > a.factor ? b : a), rapido = L.reduce((a, b) => b.factor < a.factor ? b : a);
+    return `Por ejemplo, en Colombia un plato de <b>${esc(lento.marca)}</b> toma ${fmt(lento.min_plato, 1)} min y uno de <b>${esc(rapido.marca)}</b> ${fmt(rapido.min_plato, 1)} min (promedio del país ${fmt(D.tiempos.pais.COL?.min_plato, 1)}): 100 platos de la primera cuentan como ${fmt(100 * lento.factor)} platos estándar y 100 de la segunda como ${fmt(100 * rapido.factor)}. `;
+  })();
   const cm = cal.MEX, hppM = horasProdPersona('MEX', m), hppC = horasProdPersona('COL', defaultMonth('COL'));
   const ejP = 10000, ejH = cm ? cm.a + cm.b * ejP : null;
   const simple = `
@@ -414,18 +434,28 @@ function viewMetodologia() {
           <li><b>Activa:</b> las personas con contrato vigente hoy (o al cierre de cada mes) según Avatar. Se actualiza sola, cada hora.</li>
           <li><b>Sugerida:</b> las personas que el modelo recomienda según los platos que hace la cocina. Es la referencia contra la que se comparan las otras dos.</li>
         </ul>
+        <h4>¿Por qué no todos los platos pesan igual?</h4>
+        <p>Un plato de una marca lenta ocupa más a la cocina que uno de una marca rápida. Con los tiempos que registra el KDS en los últimos ${TM().meses} meses medimos, para cada marca, cuántos minutos de <b>cocción</b> (de “cocinando” a “empaque”) y de <b>empaque</b> (de “empaque” a “listo”) toma en promedio cada plato.</p>
+        <p><b>Dejamos fuera los registros que no son confiables</b> antes de promediar:</p>
+        <ul>
+          <li>Órdenes con cocción de menos de ${TM().min_cook} min o empaque de menos de ${fmt(TM().min_pack * 60)} s: el cocinero no marcó el paso a tiempo.</li>
+          <li>Órdenes con tiempos muy lejos del resto de su marca, por arriba o por abajo (fuera del rango intercuartílico ampliado, Q1 − ${fmt(TM().iqr_k, 1)}×IQR a Q3 + ${fmt(TM().iqr_k, 1)}×IQR): olvidos de marcar el siguiente paso, órdenes en pausa, etc.</li>
+          <li>Marcas con menos de ${D.tiempos?.min_ordenes_marca ?? 100} órdenes válidas: usan el promedio del país.</li>
+        </ul>
+        <p>${tmEj}La suma de los platos estándar de todas sus marcas es la carga de la cocina: más que sus platos reales si vende marcas lentas y menos si vende marcas rápidas.</p>
         <h4>¿Qué se incluye?</h4>
         <p>Solo <b>cocinas de delivery</b> y <b>centros de producción</b>. Puntos físicos, Cinnabon y eventos quedan fuera, según el Maestro de KPIs. Los centros de producción muestran su planta pero no tienen sugerida, porque no venden platos.</p>
       </div>
       <div>
-        <h4>¿Cómo se obtiene la planta sugerida? En 4 pasos</h4>
+        <h4>¿Cómo se obtiene la planta sugerida? En 5 pasos</h4>
         <ol class="pasos">
           <li><b>Medimos cuánto trabajo real hace cada cocina.</b> Tomamos las horas que marcó el equipo en Avatar y les quitamos lo que no es producción: ${p.alimentacion_h_turno} h de alimentación y ${p.no_productivo_min_dia} minutos diarios no productivos por turno. Lo que queda son las <i>horas productivas</i>.</li>
           <li><b>Aprendemos de las cocinas que operan bien.</b> Con los últimos ${p.calib_meses} meses vemos cuántas horas productivas necesitan las cocinas con buena calidad (IF por encima de la mediana) y sin presión de horas extra por falta de personal. Así el estándar refleja una cocina sana, no el promedio.</li>
-          <li><b>Calculamos las horas que necesita cada cocina por su volumen.</b> Toda cocina necesita unas horas fijas (jefe, segundo, apertura, cierre) más unas horas por cada plato. Por eso las cocinas grandes son más eficientes por plato que las pequeñas.</li>
+          <li><b>Ponderamos los platos por lo que tarda cada marca.</b> Cada plato se convierte en <i>platos estándar</i> según el tiempo de cocción y empaque de su marca (ver «¿Por qué no todos los platos pesan igual?»).</li>
+          <li><b>Calculamos las horas que necesita cada cocina por su volumen.</b> Toda cocina necesita unas horas fijas (jefe, segundo, apertura, cierre) más unas horas por cada plato estándar. Por eso las cocinas grandes son más eficientes por plato que las pequeñas.</li>
           <li><b>Convertimos horas en personas.</b> Dividimos esas horas entre lo que aporta una persona al mes según la jornada legal de su país, también sin los 30 minutos no productivos: hoy unas <b>${fmt(hppM, 0)} h en México</b> (48 h/semana) y <b>${fmt(hppC, 0)} h en Colombia</b> (42 h/semana desde julio 2026). Se redondea y ninguna cocina queda con menos de ${p.min_personas} personas. Las cocinas inactivas o con menos de ${fmt(p.platos_min_operacion)} platos en el mes no reciben sugerida (no tienen operación real).</li>
         </ol>
-        ${ejH != null ? `<div class="ejemplo"><b>Ejemplo:</b> una cocina de México que hace <b>${fmt(ejP)} platos al mes</b> necesita unas <b>${fmt(ejH)} horas productivas</b>. Cada persona aporta ${fmt(hppM, 0)} h, entonces ${fmt(ejH)} ÷ ${fmt(hppM, 0)} = ${fmt(ejH / hppM, 1)} → <b>planta sugerida de ${requerido(ejP, M3(), 'MEX', m)} personas</b>.</div>` : ''}
+        ${ejH != null ? `<div class="ejemplo"><b>Ejemplo:</b> una cocina de México que hace <b>${fmt(ejP)} platos estándar al mes</b> necesita unas <b>${fmt(ejH)} horas productivas</b>. Cada persona aporta ${fmt(hppM, 0)} h, entonces ${fmt(ejH)} ÷ ${fmt(hppM, 0)} = ${fmt(ejH / hppM, 1)} → <b>planta sugerida de ${requerido(ejP, M3(), 'MEX', m)} personas</b>.</div>` : ''}
       </div>
     </div>
     <div class="guia-grid" style="margin-top:6px">
@@ -454,17 +484,28 @@ function viewMetodologia() {
   <div class="section-title" style="margin-top:4px">Detalle técnico</div>`;
   $('#content').innerHTML = cfgTabs() + simple + `
   <div class="grid g2">
-  <div class="card"><h3>Modelo 3 · Horas productivas <span class="hint">modelo por defecto</span></h3><div class="formula">1. Horas productivas reales = horas registradas en Avatar
-                            − turnos × (${p.alimentacion_h_turno} h alimentación + ${p.no_productivo_min_dia} min no productivos)
-2. Calibración por país (últimos ${p.calib_meses} meses completos):
-   horas_productivas = a + b × platos_mes
+  <div class="card"><h3>Modelo 3 · Horas productivas <span class="hint">modelo por defecto</span></h3><div class="formula">1. Horas productivas = horas de Avatar − turnos ×
+   (${p.alimentacion_h_turno} h alimentación + ${p.no_productivo_min_dia} min no productivos)
+2. Platos estándar (tiempo de cada marca, últimos ${TM().meses} meses):
+   orden válida = cocción ≥ ${TM().min_cook} min, empaque ≥ ${TM().min_pack} min
+                  y ambos en [Q1 − ${TM().iqr_k}·IQR, Q3 + ${TM().iqr_k}·IQR]
+                  de su país y marca
+   min/plato    = Σ (cocción + empaque) / Σ platos   (órdenes válidas)
+   factor marca = min/plato marca ÷ min/plato país
+                  (< ${D.tiempos?.min_ordenes_marca ?? 100} órdenes válidas → factor 1)
+   estándar     = Σ platos de cada marca × factor marca
+   modelo       = platos × ${fmt(100 - PESO() * 100)} % + estándar × ${fmt(PESO() * 100)} %
+3. Calibración por país (últimos ${p.calib_meses} meses completos):
+   horas_productivas = a + b × platos modelo
    ajustada con cocinas de buen desempeño (IF ≥ mediana y
    % horas extra por falta de personal ≤ mediana)
-3. Horas productivas por persona/mes =
+4. Horas productivas por persona/mes =
    (jornada legal semanal − ${p.dias_semana} días × ${p.no_productivo_min_dia} min) × 52/12
-4. Sugerida = máx(${p.min_personas}, REDONDEAR(horas necesarias × (1 + ${p.buffer_pct} %) ÷ horas por persona))</div>
+5. Sugerida = máx(${p.min_personas}, REDONDEAR(horas necesarias
+   × (1 + ${p.buffer_pct} %) ÷ horas por persona))</div>
   <p class="note">${ej}</p>
-  <p class="note"><b>a</b> son las horas fijas de una cocina (jefe, segundo, apertura y cierre); <b>b</b> son las horas que agrega cada plato. Así el modelo refleja las economías de escala: las cocinas grandes producen más platos por hora.</p></div>
+  <p class="note"><b>a</b> son las horas fijas de una cocina (jefe, segundo, apertura y cierre); <b>b</b> son las horas que agrega cada plato estándar. Así el modelo refleja las economías de escala: las cocinas grandes producen más platos por hora.</p>
+  <p class="note"><b>Por qué el tiempo pondera y no suma horas directas:</b> el tiempo del KDS es tiempo de reloj de la orden, no horas-persona (un cocinero atiende varias órdenes a la vez y parte del trabajo ocurre en la mise en place). Por eso se usa como peso relativo entre marcas y la conversión a horas la sigue dando la calibración con horas reales de Avatar.</p></div>
   <div class="card"><h3>Parámetros <span class="hint">recalculan toda la sesión</span></h3>
     <div class="grid g2">
       <div class="f"><label>Minutos no productivos por día</label><input type="number" id="p_np" min="0" max="120" step="5" value="${p.no_productivo_min_dia}"></div>
@@ -473,6 +514,7 @@ function viewMetodologia() {
       <div class="f"><label>Mínimo de personas por cocina</label><input type="number" id="p_min" min="1" max="10" value="${p.min_personas}"></div>
       <div class="f"><label>Platos mínimos para tener sugerida</label><input type="number" id="p_pmo" min="0" max="3000" step="50" value="${p.platos_min_operacion}"></div>
       <div class="f"><label>Buffer ausentismo / rotación (%)</label><input type="number" id="p_buf" min="0" max="30" step="1" value="${p.buffer_pct}"></div>
+      <div class="f"><label>Peso del tiempo por marca (%)</label><input type="number" id="p_peso" min="0" max="100" step="25" value="${p.tiempos?.peso_pct ?? 100}"></div>
       <div class="f"><label>Meses para calibrar</label><input type="number" id="p_cm" min="2" max="12" value="${p.calib_meses}"></div>
       <div class="f"><label>Tolerancia “adecuada” (personas)</label><input type="number" id="pTol" min="0" max="3" value="${S.params.tolerancia}"></div>
     </div>
@@ -486,9 +528,11 @@ function viewMetodologia() {
     ${Object.keys(COUNTRIES).map(c => `<div class="f" style="margin-bottom:6px"><label>${COUNTRIES[c]}</label><select data-mc="${c}">${ms.map(mm => `<option value="${mm.id}" ${modelFor(c).id === mm.id ? 'selected' : ''}>${esc(mm.name)}</option>`).join('')}</select></div>`).join('')}
     <p class="note">Para dejar un cambio fijo, edita <span class="mono">config/capacity_models.json</span> y haz push.</p></div>
   </div>
-  <div class="card"><h3>Calibración vigente por país</h3><div class="tbl-wrap"><table><thead><tr><th class="l">País</th><th class="l">Meses</th><th>Cocina-mes usadas</th><th>Horas fijas (a)</th><th>Horas por plato (b)</th><th>Platos por hora marginal</th><th>Platos/h prod. (benchmark)</th><th>R²</th><th>Jornada ${mlabel(m)}</th><th>H prod. por persona</th></tr></thead>
-    <tbody>${Object.keys(COUNTRIES).map(c => { const k = cal[c]; return k ? `<tr><td class="l">${COUNTRIES[c]}</td><td class="l">${mlabel(k.meses[0])} – ${mlabel(k.meses.slice(-1)[0])}</td><td>${k.n} de ${k.nTotal}</td><td>${fmt(k.a)}</td><td>${fmt(k.b, 4)}</td><td>${fmt(1 / k.b, 1)}</td><td>${fmt(k.pph, 2)}</td><td>${fmt(k.r2, 2)}</td><td>${jornadaSemanal(c, defaultMonth(c))} h</td><td>${fmt(horasProdPersona(c, defaultMonth(c)), 1)}</td></tr>` : `<tr><td class="l">${COUNTRIES[c]}</td><td colspan="9" class="l muted">Sin datos suficientes para calibrar</td></tr>`; }).join('')}</tbody></table></div>
-    <p class="note">${p._doc_jornada || ''} El benchmark usa las cocinas que operan bien (calidad y sin presión de horas extra), por lo que la planta sugerida refleja cómo trabaja una cocina sana, no el promedio.</p></div>
+  <div class="card"><h3>Calibración vigente por país</h3><div class="tbl-wrap"><table><thead><tr><th class="l">País</th><th class="l">Meses</th><th>Cocina-mes usadas</th><th>Horas fijas (a)</th><th>Horas por plato (b)</th><th>Platos/h prod.</th><th>R² modelo</th><th>R² simples</th><th>R² estándar</th><th>Jornada ${mlabel(m)}</th><th>H prod. por persona</th></tr></thead>
+    <tbody>${Object.keys(COUNTRIES).map(c => { const k = cal[c]; return k ? `<tr><td class="l">${COUNTRIES[c]}</td><td class="l">${mlabel(k.meses[0])} – ${mlabel(k.meses.slice(-1)[0])}</td><td>${k.n} de ${k.nTotal}</td><td>${fmt(k.a)}</td><td>${fmt(k.b, 4)}</td><td>${fmt(k.pph, 2)}</td><td><b>${fmt(k.r2, 2)}</b></td><td>${fmt(k.r2Simple, 2)}</td><td>${fmt(k.r2Pond, 2)}</td><td>${jornadaSemanal(c, defaultMonth(c))} h</td><td>${fmt(horasProdPersona(c, defaultMonth(c)), 1)}</td></tr>` : `<tr><td class="l">${COUNTRIES[c]}</td><td colspan="10" class="l muted">Sin datos suficientes para calibrar</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="note">${p._doc_jornada || ''} El benchmark usa las cocinas que operan bien (calidad y sin presión de horas extra), por lo que la planta sugerida refleja cómo trabaja una cocina sana, no el promedio.
+    El R² compara qué tan bien explican las horas reales los platos simples y los platos estándar: un R² más alto con platos estándar indica que el tiempo por marca ayuda a explicar la carga de trabajo de ese país.</p></div>
+  ${tiemposCard()}
   <div class="card"><h3>Otras fórmulas</h3><div class="formula">Platos del mes        = Σ unidades principales de pedidos Finalized (order_items)
 Mes en curso         = platos / días transcurridos × días del mes
 Brecha vs sugerida   = activa − sugerida      (negativo = déficit)
@@ -506,6 +550,7 @@ Productividad        = Σ platos del mes (proyectados en mes en curso) / Σ plan
     <tr><td class="l">Planta autorizada desde Avatar</td><td class="l">Perú</td><td class="l">2026-04</td><td class="l">Antes de esa fecha no hay histórico de autorizada en Redshift</td></tr>
     <tr><td class="l">Planta autorizada desde People</td><td class="l">México y Colombia</td><td class="l">último corte semanal de cada mes</td><td class="l">Reporte Data Vacantes</td></tr>
     <tr><td class="l">Calibración del modelo</td><td class="l">Todos</td><td class="l">últimos ${p.calib_meses} meses completos</td><td class="l">Se recalcula automáticamente con cada carga de datos</td></tr>
+    <tr><td class="l">Tiempos estándar por marca</td><td class="l">Todos</td><td class="l">${D.tiempos?.desde || '—'} a ${D.tiempos?.hasta || '—'} (sin incluir)</td><td class="l">Últimos ${TM().meses} meses completos; se actualiza al cambiar de mes</td></tr>
     <tr><td class="l">On Time (WTS)</td><td class="l">Todos</td><td class="l">2026-06 (y nov-25 a ene-26)</td><td class="l">feb–may 2026 sin dato de espera del domiciliario en la fuente</td></tr>
     </tbody></table></div></div>
   <div class="card"><h3>Modelos de referencia del Excel original</h3><div class="tbl-wrap"><table><thead><tr><th class="l">Modelo</th><th>Pendiente</th><th>Intercepto</th><th class="l">Origen</th></tr></thead>
@@ -517,8 +562,10 @@ Productividad        = Σ platos del mes (proyectados en mes en curso) / Σ plan
       <p class="note"><b>On Time:</b> no entra en el cálculo de la planta sugerida.</p></div>
   </div>`;
   const setP = (id, key, f = Number) => { $(id).onchange = e => { P3()[key] = f(e.target.value); calibrate(); viewMetodologia(); }; };
+  bindTiempos();
   setP('#p_np', 'no_productivo_min_dia'); setP('#p_al', 'alimentacion_h_turno'); setP('#p_ds', 'dias_semana');
   setP('#p_min', 'min_personas'); setP('#p_pmo', 'platos_min_operacion'); setP('#p_buf', 'buffer_pct'); setP('#p_cm', 'calib_meses');
+  $('#p_peso').onchange = e => { p.tiempos = Object.assign({}, p.tiempos, { peso_pct: Math.max(0, Math.min(100, +e.target.value)) }); calibrate(); viewMetodologia(); };
   document.querySelectorAll('select[data-mc]').forEach(sel => sel.onchange = () => { S.params.modelo[sel.dataset.mc] = sel.value; });
   $('#pTol').onchange = e => { S.params.tolerancia = Math.max(0, +e.target.value); };
   const setU = (id, key) => { $(id).onchange = e => { S.params.umbral[key] = Math.max(0, +e.target.value) / 100; }; };
@@ -700,7 +747,7 @@ function viewResumen() {
     <div class="meta">${mlabel(m)}${partial ? ` · datos al ${D.meta.corte_ventas}` : ''}<br>${nDefK + nExcK + a.nOk} cocinas evaluadas</div></div>
   <div class="hero-row">
     ${hero('Personal activo', C.act, fmt(a.actK), `Cocinas con sugerida · Avatar<br>Total Avatar ${fmt(a.act)} (incluye CP y cocinas sin operación)`)}
-    ${hero('Personal sugerido (requerido)', C.req, fmt(a.reqK), `Modelo de horas productivas<br>Según platos ${partial ? 'proyectados' : 'del mes'}`)}
+    ${hero('Personal sugerido (requerido)', C.req, fmt(a.reqK), `Modelo de horas productivas<br>Platos ${partial ? 'proyectados' : 'del mes'} ponderados por tiempo de marca`)}
     ${hero('Brecha de personal', null, a.gapAct == null ? '—' : stTag(stGap(a.gapPct), sgn(a.gapAct)).replace('class="st', 'style="font-size:24px;padding:2px 12px" class="st'), `Déficit <b class="neg">${sgn(a.defBruto)}</b> · Exceso <b>${sgn(a.excBruto)}</b><br>Activa − sugerida, por cocina`)}
     ${hero('Platos terminados', C.vol, fmt(a.platos), partial ? `Real al ${D.meta.corte_ventas}<br>Proyección del mes: <b>${fmt(a.platosEq)}</b> ${projNote(c, m)}` : `${deltaTxt(a.platosEq, p.platosEq)}<br>${fmt(a.pedidos)} pedidos`)}
   </div>
@@ -858,7 +905,7 @@ function anCocina() {
     ['Pedidos', fmt(c.pedidos), c.dias ? `${c.dias} días con venta` : ''],
     ['Personal activo', fmt(c.act), `${deltaTxt(c.act, prev?.act) || 'Avatar'}`],
     ['Planta autorizada', fmt(c.aut), c.aut_src ? `fuente: ${c.aut_src}` : ''],
-    ['Personal sugerido', c.isCP ? 'n/a' : fmt(c.req), c.isCP ? 'CP sin modelo' : c.sinOperacion ? 'sin operación suficiente' : `${fmt(c.hpReq)} h productivas`],
+    ['Personal sugerido', c.isCP ? 'n/a' : fmt(c.req), c.isCP ? 'CP sin modelo' : c.sinOperacion ? 'sin operación suficiente' : `${fmt(c.platosModelo)} platos estándar${c.factorMix != null ? ` (mix ×${fmt(c.factorMix, 2)})` : ''} · ${fmt(c.hpReq)} h`],
     ['Brecha', gapTag(c.gapAct, stK(c)), 'activa − sugerida'],
     ['Cobertura', c.cob == null ? '—' : stTag(stCob(c.cob), pct(c.cob, 0)), 'activa ÷ autorizada'],
     ['Productividad', fmt(c.prodMes), `${fmt(c.prodDia, 1)} / día · ${fmt(c.pph, 1)} pl/h`],
@@ -875,7 +922,11 @@ function anCocina() {
     <div class="card"><h3>IF y On Time</h3>${legend([['#156082', 'IF'], ['#0F9ED5', 'On Time (WTS)', 1]])}<div class="chart-box sm"><canvas id="kQ"></canvas></div></div>
   </div>
   <div class="grid g2" style="grid-template-columns:minmax(0,4fr) minmax(0,8fr)">
-    <div class="card"><h3>Marcas del mes <span class="hint">participación en pedidos</span></h3><div class="bars-h">${mk.map(x => `<div class="row"><span title="${esc(x.marca)}">${esc(x.marca)}</span><div class="track"><div class="fill" style="width:${x.pedidos / (mk[0]?.pedidos || 1) * 100}%;background:#0B769F"></div></div><b style="text-align:right">${pct(x.pedidos / totMk, 0)}</b></div>`).join('') || '<div class="muted">Sin ventas</div>'}</div></div>
+    <div class="card"><h3>Marcas del mes y su tiempo <span class="hint">top 8 por pedidos</span></h3>
+      <div class="tbl-wrap"><table><thead><tr><th class="l">Marca</th><th>% pedidos</th><th>Min / plato</th><th>Factor</th></tr></thead><tbody>
+      ${mk.map(x => { const t = tmOf(k.country, x.marca); return `<tr><td class="l" style="white-space:normal">${esc(x.marca)}</td><td>${pct(x.pedidos / totMk, 0)}</td><td>${t?.usada ? fmt(t.min_plato, 1) : '<span class="na">—</span>'}</td><td>${t?.usada ? `<b>×${fmt(t.factor, 2)}</b>` : '<span class="na" title="Sin estándar propio: usa el promedio del país">×1,00</span>'}</td></tr>`; }).join('') || '<tr><td colspan="4" class="l muted">Sin ventas</td></tr>'}
+      </tbody></table></div>
+      <div class="note" style="margin-top:6px">Mix del mes: <b>${c.factorMix != null ? '×' + fmt(c.factorMix, 2) : '—'}</b> (platos estándar ÷ platos). Mayor a 1: la cocina vende marcas más lentas que el promedio del país.</div></div>
     <div class="card"><h3>Detalle mensual <button class="ghost" id="dlK">Descargar CSV</button></h3>${table(hist.slice().reverse(), 'tK', [['m', 'Mes', r => `${mlabel(r.m)}${r.parcial ? '<span class="badge p">proyectado</span>' : ''}`], ['aut', 'Aut.'], ['act', 'Activa'], ['req', 'Sug.'], ['gapAct', 'Brecha', r => sgn(r.gapAct)], ['vac', 'Vac.'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['pedidos', 'Pedidos'], ['prodMes', 'Pl/pers.', r => fmt(r.prodMes)], ['ifv', 'IF', r => pct(r.ifv, 2)], ['ot', 'OT', r => pct(r.ot, 1)], ['extras_falta', 'HE falta'], ['estado', 'Estado', r => chip(r.estado)]], false, true)}</div>
   </div>`;
   bindCrumbs();
@@ -909,7 +960,7 @@ function relaciones(body, c) {
 }
 
 // ================================================================== v2 · Planeación de planta
-const CSV_COLS = [['c', 'pais'], ['m', 'mes'], ['k', 'kitchen_id'], ['city', 'ciudad'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug'], [r => r.cob?.toFixed(3), 'cobertura'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona_mes'], [r => r.prodDia?.toFixed(2), 'platos_persona_dia'], [r => r.ifv?.toFixed(4), 'if'], [r => r.ot?.toFixed(4), 'on_time_wts'], ['extras_falta', 'horas_extra_falta_personal'], ['estado', 'estado']];
+const CSV_COLS = [['c', 'pais'], ['m', 'mes'], ['k', 'kitchen_id'], ['city', 'ciudad'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug'], [r => r.cob?.toFixed(3), 'cobertura'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], [r => r.factorMix?.toFixed(3), 'factor_complejidad'], [r => r.platosModelo?.toFixed(0), 'platos_modelo'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona_mes'], [r => r.prodDia?.toFixed(2), 'platos_persona_dia'], [r => r.ifv?.toFixed(4), 'if'], [r => r.ot?.toFixed(4), 'on_time_wts'], ['extras_falta', 'horas_extra_falta_personal'], ['estado', 'estado']];
 const subtabs = (cur, items, attr) => `<div class="subtabs">${items.map(([k, t]) => `<a ${attr}="${k}" class="${cur === k ? 'on' : ''}">${t}</a>`).join('')}</div>`;
 const planTabs = () => subtabs(S.planTab, [['planta', 'Planta sugerida por cocina'], ['sim', 'Simulador de escenarios']], 'data-pt');
 const cfgTabs = () => subtabs(S.cfgTab, [['metodologia', 'Metodología'], ['calidad', 'Calidad de datos']], 'data-ct');
@@ -947,6 +998,28 @@ function viewPlaneacion() {
   bindSubtabs(); bindGo($('#content')); bindTable('tPlan', render);
   document.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { S.paisSel = b.dataset.sw; if (b.dataset.sw !== 'ALL') S.country = b.dataset.sw; S.city = ''; render(); });
   $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, CSV_COLS);
+}
+
+// ================================================================== tiempos estándar por marca
+const TM = () => Object.assign({ meses: 3, min_cook: 1, min_pack: 0.25, iqr_k: 1.5 }, D.meta.tiempos_cfg || {});
+const tmOf = (c, marca) => (D.tiempos?.marcas || []).find(x => x.c === c && x.marca === marca);
+function tiemposCard() {
+  const T = D.tiempos; if (!T || !T.marcas?.length) return '<div class="card"><h3>Tiempos estándar por marca</h3><p class="muted">Sin datos de tiempos.</p></div>';
+  const c = S.tmC || 'COL', P = T.pais[c] || {};
+  const L = T.marcas.filter(x => x.c === c).sort((a, b) => b.ordenes - a.ordenes);
+  return `<div class="card" id="tmCard"><div class="card-h"><div><h3>Tiempos estándar por marca</h3><div class="q">Órdenes de ${T.desde} a ${T.hasta} (sin incluir) · cocción = cocinando → empaque · empaque = empaque → listo</div></div>
+    <div style="display:flex;gap:8px;align-items:flex-end"><div class="f"><label>País</label><select id="tmC">${Object.keys(COUNTRIES).map(k => `<option value="${k}" ${c === k ? 'selected' : ''}>${COUNTRIES[k]}</option>`).join('')}</select></div><button class="ghost" id="tmDl">Descargar CSV</button></div></div>
+    ${strip([['Min por plato · país', fmt(P.min_plato, 2), 'promedio ponderado por platos'], ['Cocción por orden', fmt(P.cook_ord, 1) + ' min', 'órdenes válidas'], ['Empaque por orden', fmt(P.pack_ord, 1) + ' min', 'órdenes válidas'],
+      ['Órdenes válidas', pct(P.ordenes ? P.ordenes_ok / P.ordenes : null, 1), `${fmt(P.ordenes - P.ordenes_ok)} descartadas como atípicas`], ['Marcas con estándar propio', `${L.filter(x => x.usada).length} de ${L.length}`, `mínimo ${T.min_ordenes_marca} órdenes válidas`]])}
+    <div class="tbl-wrap" style="max-height:420px;margin-top:10px"><table><thead><tr><th class="l">Marca</th><th>Órdenes</th><th>% descartadas</th><th>Cocción / orden</th><th>Empaque / orden</th><th>Platos / orden</th><th>Min / plato</th><th>Factor vs país</th></tr></thead><tbody>
+    ${L.map(x => `<tr><td class="l">${esc(x.marca)}</td><td>${fmt(x.ordenes)}</td><td>${pct(x.ordenes ? 1 - x.ordenes_ok / x.ordenes : null, 1)}</td><td>${fmt(x.cook_ord, 1)}</td><td>${fmt(x.pack_ord, 1)}</td><td>${fmt(x.platos_orden, 2)}</td><td>${fmt(x.min_plato, 2)}</td>
+      <td>${x.usada ? `<b>×${fmt(x.factor, 2)}</b>` : '<span class="na" title="Menos órdenes válidas que el mínimo: usa el promedio del país">×1,00 (pocas órdenes)</span>'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="note" style="margin-top:6px">Las marcas que vendieron en la ventana pero no tienen tiempos registrados (por ejemplo, ventas de mostrador “Pase”) usan factor 1. El factor se aplica igual a todos los meses del histórico para que los cambios mes a mes reflejen volumen y mezcla de marcas, no cambios en el estándar.</div></div>`;
+}
+function bindTiempos() {
+  $('#tmC') && ($('#tmC').onchange = e => { S.tmC = e.target.value; const el = $('#tmCard'); el.outerHTML = tiemposCard(); bindTiempos(); });
+  $('#tmDl') && ($('#tmDl').onclick = () => downloadCSV('tiempos_estandar_marca.csv', D.tiempos.marcas, [['c', 'pais'], ['marca', 'marca'], ['ordenes', 'ordenes'], ['ordenes_ok', 'ordenes_validas'], [r => r.cook_ord?.toFixed(2), 'coccion_min_orden'], [r => r.pack_ord?.toFixed(2), 'empaque_min_orden'], [r => r.platos_orden?.toFixed(2), 'platos_orden'], [r => r.min_plato?.toFixed(3), 'min_plato'], [r => r.factor?.toFixed(3), 'factor'], [r => r.usada ? 'si' : 'no', 'estandar_propio']]));
 }
 
 // ================================================================== v2 · Configuración

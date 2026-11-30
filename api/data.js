@@ -4,7 +4,7 @@
  */
 'use strict';
 const { run } = require('../lib/db');
-const { queries } = require('../lib/queries');
+const { queries, TIEMPOS } = require('../lib/queries');
 const { buildData } = require('../lib/build');
 const people = require('../data/people.json');
 const models = require('../config/capacity_models.json');
@@ -27,11 +27,11 @@ async function load() {
   const { desde, hasta } = ventana();
   const Q = queries(desde, hasta);
   const t0 = Date.now();
-  const names = ['kitchens', 'volumen', 'if', 'turnos', 'canal', 'marca_c', 'marca_k', 'autorizada', 'activos', 'retiros', 'corte'];
+  const names = ['kitchens', 'volumen', 'if', 'turnos', 'canal', 'marca_c', 'marca_k', 'autorizada', 'activos', 'retiros', 'platos_marca', 'tiempos_marca', 'corte'];
   const results = await Promise.all(names.map(n => run(Q[n])));
   const raw = Object.fromEntries(names.map((n, i) => [n, results[i]]));
   const corte = String(raw.corte[0]?.corte || hasta).slice(0, 10);
-  return buildData(raw, people, models, corte, { origen: 'redshift', ventana: { desde, hasta }, consulta_ms: Date.now() - t0 }, master);
+  return buildData(raw, people, models, corte, { origen: 'redshift', ventana: { desde, hasta }, consulta_ms: Date.now() - t0, tiempos_cfg: TIEMPOS }, master);
 }
 
 module.exports = async (req, res) => {

@@ -5,7 +5,7 @@
       "id": "M3_horas_productivas",
       "name": "Modelo 3 – Horas productivas (calibrado por país)",
       "type": "horas",
-      "formula": "personas = max(mínimo, ROUND(horas_productivas_requeridas × (1 + buffer) / horas_productivas_por_persona))",
+      "formula": "personas = max(mínimo, ROUND((a + b × platos ponderados por tiempo de marca) × (1 + buffer) / horas productivas por persona))",
       "source": "Horas registradas en Avatar (shifts) y platos de Redshift. Se recalibra solo con los últimos meses completos.",
       "fit_period": "últimos meses completos (ver calibración)",
       "fit_country": "cada país con sus propios datos",
@@ -64,7 +64,12 @@
           ]
         },
         "_doc_jornada": "Jornada legal máxima semanal. COL Ley 2101 de 2021 (44 h desde 15-jul-2025, 42 h desde 15-jul-2026; se aplica desde el primer mes completo). MEX reforma art. 123 (48 h en 2026, -2 h por año desde 2027). PER 48 h.",
-        "platos_min_operacion": 300
+        "platos_min_operacion": 300,
+        "tiempos": {
+          "peso_pct": 100,
+          "min_ordenes_marca": 100,
+          "_doc": "Platos ponderados = Σ platos de cada marca × (minutos por plato de la marca ÷ minutos por plato del país). peso_pct mezcla platos simples (0) y ponderados (100). Umbrales de atípicos en lib/queries.js (TIEMPOS)."
+        }
       }
     },
     {

@@ -68,3 +68,27 @@ FROM fdgy_views.avatar_users
 WHERE termination_date >= '2025-10-01' AND termination_date < '2026-11-27'
   AND country IN ('MEX','COL','PER') AND area IN ('COCINA','PUNTO FÍSICO','CENTRO DE PRODUCCIÓN') AND COALESCE(kitchen_id, '') <> ''
 GROUP BY 1, 2, 3;
+
+-- data/raw/platos_marca.csv  (platos por cocina, mes y marca)
+SELECT o.country, o.order_month m, o.kitchen_id, o.brand, SUM(i.total_units) platos
+FROM fdgy_views.orders_consolidado o JOIN fdgy_views.order_items i ON i.order_id = o.id AND i.type = 'principal'
+WHERE o.order_state = 'Finalized' AND o.country IN ('MEX','COL','PER') AND o.order_month >= '2025-10-01' AND o.order_day < '2026-11-26'
+  AND i.created_at >= '2025-09-24'
+GROUP BY 1, 2, 3, 4;
+
+-- data/raw/tiempos_marca.csv  (tiempos de cocción y empaque por marca, sin órdenes atípicas; ventana: 3 meses completos)
+WITH o AS (
+  SELECT o.id, o.country, o.brand, o.minutes_cooking_to_packing c, o.minutes_packing_to_waiting_for_delivery p, SUM(i.total_units) pl
+  FROM fdgy_views.orders_consolidado o JOIN fdgy_views.order_items i ON i.order_id = o.id AND i.type = 'principal'
+  WHERE o.order_state = 'Finalized' AND o.order_month >= '2026-08-01' AND o.order_month < '2026-11-01' AND o.country IN ('MEX','COL','PER')
+    AND i.created_at >= '2026-07-25' AND o.minutes_cooking_to_packing IS NOT NULL AND o.minutes_packing_to_waiting_for_delivery IS NOT NULL
+  GROUP BY 1, 2, 3, 4, 5),
+q AS (SELECT *, PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY c) OVER (PARTITION BY country, brand) c1,
+  PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY c) OVER (PARTITION BY country, brand) c3,
+  PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY p) OVER (PARTITION BY country, brand) p1,
+  PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY p) OVER (PARTITION BY country, brand) p3 FROM o),
+f AS (SELECT *, CASE WHEN c >= 1 AND p >= 0.25 AND c BETWEEN c1 - 1.5*(c3-c1) AND c3 + 1.5*(c3-c1)
+                      AND p BETWEEN p1 - 1.5*(p3-p1) AND p3 + 1.5*(p3-p1) THEN 1 ELSE 0 END ok FROM q)
+SELECT country, brand, COUNT(*) ordenes, SUM(ok) ordenes_ok, SUM(CASE WHEN ok = 1 THEN pl END) platos_ok,
+  SUM(CASE WHEN ok = 1 THEN c END) min_cook, SUM(CASE WHEN ok = 1 THEN p END) min_pack, '2026-08-01' desde, '2026-11-01' hasta
+FROM f GROUP BY 1, 2;

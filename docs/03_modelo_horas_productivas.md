@@ -31,3 +31,36 @@ Minutos no productivos (30), alimentación por turno (1 h), días por semana (6)
 - Perú calibra con pocas observaciones (15); conviene revisarlo cada mes.
 - Las cocinas más grandes (Polanco, Doctores) quedan cerca del borde del rango observado: el modelo extrapola.
 - Colombia sale con más déficit que con el modelo anterior porque la jornada legal bajó a 42 h: con la misma gente hay menos horas disponibles.
+
+## Platos ponderados por tiempo de marca (nov-2026)
+
+No todos los platos cargan igual a la cocina. El modelo pondera los platos por el tiempo de cocción y empaque de cada marca.
+
+**Fuente:** `orders_consolidado.minutes_cooking_to_packing` (cocción: cocinando → empaque) y `minutes_packing_to_waiting_for_delivery` (empaque: empaque → listo), con los platos de `order_items` (`type = 'principal'`). Ventana: últimos 3 meses completos.
+
+**Órdenes válidas** (se excluyen registros mal marcados), por país y marca:
+- cocción ≥ 1 min y empaque ≥ 0,25 min (por debajo, el paso no se marcó);
+- cocción y empaque dentro de [Q1 − 1,5·IQR, Q3 + 1,5·IQR] de su país y marca.
+
+Con la ventana ago–oct 2026 quedaron válidas el 82 % (COL), 88 % (MEX) y 83 % (PER) de las órdenes con tiempos.
+
+**Cálculo:**
+```
+min/plato marca  = Σ (cocción + empaque) / Σ platos             (órdenes válidas)
+factor marca     = min/plato marca ÷ min/plato del país          (marcas con < 100 órdenes válidas → 1)
+platos estándar  = Σ platos de cada marca en la cocina-mes × factor marca
+platos modelo    = platos × (1 − peso) + platos estándar × peso   (peso por defecto 100 %)
+horas necesarias = a + b × platos modelo                         (calibración por país, igual que antes)
+```
+
+El tiempo del KDS es tiempo de reloj de la orden, no horas-persona: un cocinero atiende varias órdenes a la vez y parte del trabajo ocurre en la mise en place. Por eso se usa como **peso relativo** entre marcas, y la conversión a horas la sigue dando la calibración con horas reales de Avatar. El factor de cada marca se aplica igual a todo el histórico.
+
+**Ajuste observado** (R² de horas productivas vs volumen, cocinas benchmark, may–oct 2026):
+
+| País | Platos simples | Platos estándar |
+|---|---|---|
+| México | 0,86 | 0,86 |
+| Colombia | 0,88 | 0,83 |
+| Perú | 0,84 | 0,78 |
+
+En Colombia y Perú los platos estándar explican un poco peor las horas reales. La causa probable son las marcas Turbo: registran ~2,5 min por plato frente a ~5–7 de las marcas regulares, pero parte de su trabajo ocurre antes, en la preparación previa, que el KDS no mide. El parámetro «Peso del tiempo por marca» (Configuración) permite mezclar platos simples y estándar.
