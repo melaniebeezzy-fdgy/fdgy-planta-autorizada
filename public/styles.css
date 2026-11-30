@@ -202,3 +202,5 @@ details.more[open] summary{margin-bottom:10px}
 th.sortable:hover{color:var(--navy2);background:#EEF3F8}
 th.sortable.asc::after{content:' ▲';font-size:8px;color:var(--blue)}
 th.sortable.desc::after{content:' ▼';font-size:8px;color:var(--blue)}
+
+thead tr.tot td{font-weight:700;background:#EEF3F8;color:var(--navy2);border-bottom:2px solid var(--line);border-top:1px solid var(--line)}

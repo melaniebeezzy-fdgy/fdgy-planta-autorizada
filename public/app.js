@@ -937,6 +937,19 @@ function bindSubtabs() {
   document.querySelectorAll('[data-pt]').forEach(a => a.onclick = () => { S.planTab = a.dataset.pt; render(); });
   document.querySelectorAll('[data-ct]').forEach(a => a.onclick = () => { S.cfgTab = a.dataset.ct; render(); });
 }
+/** Fila de totales al inicio de la tabla de planta (suma de lo que se ve en la tabla). */
+function totalRow(rows, cols, a) {
+  const tot = k => { const v = rows.map(r => r[k]).filter(x => typeof x === 'number'); return v.length ? v.reduce((p, q) => p + q, 0) : null; };
+  const cell = (k, i) => {
+    if (i === 0) return 'TOTAL';
+    if (['k', 'city', 'c', 'estado', 'util', 'factorMix', 'pph'].includes(k)) return '';
+    if (k === 'gapAct' || k === 'gapAut') return sgn(tot(k));
+    if (k === 'cob') return pct(a.cob, 0);
+    if (k === 'prodMes') return fmt(a.prod);
+    return fmt(tot(k));
+  };
+  return `<tr class="tot">${cols.map((c, i) => `<td class="${i === 0 || ['k', 'city', 'c', 'estado'].includes(c[0]) ? 'l' : ''}">${cell(c[0], i)}</td>`).join('')}</tr>`;
+}
 function viewPlaneacion() {
   if (S.planTab === 'sim') { viewSimulador(); bindSubtabs(); return; }
   const c = S.paisSel || S.country;
@@ -944,10 +957,6 @@ function viewPlaneacion() {
   const m = S.month;
   const sw = `<div class="pais-switch">${['COL', 'MEX', 'PER', 'ALL'].map(k => `<button data-sw="${k}" class="${c === k ? 'on' : ''}"><span class="flag">${FLAGS[k]}</span>${SW_NAMES[k]}</button>`).join('')}</div>`;
   const rows = rowsFor(c, m, S.city), a = aggregate(rows);
-  const cs = cityStats(c, m, S.city).map(x => { const k = kitchenRows(x.rows).filter(r => r.gapAct != null);
-    const def = -sum(k, r => Math.min(0, r.gapAct)), exc = sum(k, r => Math.max(0, r.gapAct));
-    return { x, def, exc, redis: Math.min(def, exc), contratar: Math.max(0, def - exc), autInsuf: -sum(kitchenRows(x.rows).filter(r => r.gapAut != null), r => Math.min(0, r.gapAut)) }; })
-    .filter(o => o.def || o.exc).sort((p, q) => q.contratar - p.contratar || q.def - p.def);
   const cols = c === 'ALL' ? [['c', 'País', r => `${FLAGS[r.c]} ${r.c}`], ...TBL_COLS] : TBL_COLS;
   $('#content').innerHTML = `${planTabs()}
   <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${sw}<div class="note" style="font-size:12px">Sugerida de <b>${mlabel(m)}</b> calculada con los platos de <b>${mlabel(prevMonth(m))}</b>${isPartial(c, prevMonth(m)) ? ` (proyectados a mes completo con datos al ${D.meta.corte_ventas})` : ''}.${isFuture(c, m) ? ' Activa y autorizada: las vigentes hoy.' : ''} ${projNote(c, m)}</div></div>
@@ -959,11 +968,7 @@ function viewPlaneacion() {
     ['Personas redistribuibles', fmt(a.excBruto), `exceso en ${a.nExc} cocinas`],
     ['Autorización insuficiente', fmt(a.nAutInsuf), 'cocinas con autorizada < sugerida'],
   ])}
-  <div class="card"><div class="card-h"><div><h3>Plan por ciudad: redistribuir antes de contratar</h3><div class="q">Redistribuible = mín(déficit, exceso) dentro de la misma ciudad · Contratación neta = déficit que no se cubre con excesos de la ciudad</div></div></div>
-    <div class="tbl-wrap"><table><thead><tr><th class="l">Ciudad</th><th>Déficit (personas)</th><th>Exceso (personas)</th><th>Redistribuible</th><th>Contratación neta</th><th>Falta de autorización</th></tr></thead><tbody>
-    ${cs.map(o => `<tr class="click" data-go="city|${o.x.c}|${esc(o.x.city)}"><td class="l"><b>${FLAGS[o.x.c]} ${esc(o.x.city)}</b></td><td>${o.def ? stTag('def', '−' + fmt(o.def)) : '0'}</td><td>${o.exc ? stTag('exc', '+' + fmt(o.exc)) : '0'}</td><td><b>${fmt(o.redis)}</b></td><td><b>${fmt(o.contratar)}</b></td><td>${fmt(o.autInsuf)}</td></tr>`).join('') || '<tr><td colspan="6" class="l muted">Sin brechas.</td></tr>'}
-    </tbody></table></div></div>
-  <div class="card"><div class="card-h"><div><h3>Planta por cocina</h3><div class="q">Clic en una cocina para ver su ficha · clic en un encabezado para ordenar · faltantes = “—”, nunca cero</div></div><button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPlan', cols)}</div>`;
+  <div class="card"><div class="card-h"><div><h3>Planta por cocina</h3><div class="q">Clic en una cocina para ver su ficha · clic en un encabezado para ordenar · faltantes = “—”, nunca cero</div></div><button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPlan', cols).replace('</thead>', totalRow(rows, cols, a) + '</thead>')}</div>`;
   bindSubtabs(); bindGo($('#content')); bindTable('tPlan', render);
   document.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { S.paisSel = b.dataset.sw; if (b.dataset.sw !== 'ALL') S.country = b.dataset.sw; S.city = ''; render(); });
   $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, CSV_COLS);
