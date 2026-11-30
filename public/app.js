@@ -866,12 +866,12 @@ function anPais() {
     ['Pedidos', fmt(a.pedidos), `${fmt(a.platos && a.pedidos ? a.platos / a.pedidos : null, 2)} platos por pedido`],
     ['Cocinas', fmt(a.cocinas), `${a.nEval} evaluadas · ${a.nDef} en déficit`],
     ...stripPersonal(a)])}
-  <div class="card"><div class="card-h"><div><h3>Comparativo por ciudad</h3><div class="q">Volumen, capacidad y calidad de cada ciudad · clic para profundizar</div></div></div>
-    <div class="tbl-wrap"><table><thead><tr><th class="l">Ciudad</th><th class="l" style="width:22%">Platos · participación en el país</th><th>Cocinas</th><th>Autorizada</th><th>Activa</th><th>Sugerida</th><th>Brecha</th><th>Cobertura</th><th>Crec. platos</th><th>Platos / pers.</th><th>IF</th><th>On Time</th></tr></thead><tbody>
+  <div class="card"><div class="card-h"><div><h3>Comparativo por ciudad</h3><div class="q">Volumen y capacidad de cada ciudad · clic para profundizar</div></div></div>
+    <div class="tbl-wrap"><table><thead><tr><th class="l">Ciudad</th><th class="l" style="width:22%">Platos · participación en el país</th><th>Cocinas</th><th>Autorizada</th><th>Activa</th><th>Sugerida</th><th>Brecha</th><th>Cobertura</th><th>Crec. platos</th><th>Platos / pers.</th></tr></thead><tbody>
     ${cs.map(x => `<tr class="click" data-go="city|${x.c}|${esc(x.city)}"><td class="l"><b>${esc(x.city)}</b></td>
       <td class="l"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:9px;background:#F0F2F5;border-radius:3px"><div style="height:100%;width:${(x.a.platosEq || 0) / maxP * 100}%;background:${C.vol};border-radius:0 3px 3px 0"></div></div><span style="min-width:96px;text-align:right">${fmt(x.a.platosEq)} · ${pct(x.share, 0)}</span></div></td>
       <td>${x.a.cocinas}</td><td>${fmt(x.a.autBase)}</td><td>${fmt(x.a.actK)}</td><td>${fmt(x.a.reqK)}</td><td>${x.a.gapAct == null ? '—' : stTag(stGap(x.a.gapPct), sgn(x.a.gapAct))}</td>
-      <td>${x.a.cob == null ? '—' : stTag(stCob(x.a.cob), pct(x.a.cob, 0))}</td><td>${x.growth == null ? '—' : sgn(x.growth * 100, 1) + ' %'}</td><td>${fmt(x.a.prod)}</td><td>${pct(x.a.ifv, 2)}</td><td>${pct(x.a.ot, 1)}</td></tr>`).join('')}
+      <td>${x.a.cob == null ? '—' : stTag(stCob(x.a.cob), pct(x.a.cob, 0))}</td><td>${x.growth == null ? '—' : sgn(x.growth * 100, 1) + ' %'}</td><td>${fmt(x.a.prod)}</td></tr>`).join('')}
     </tbody></table></div></div>
   ${evoCards('ap')}`;
   bindCrumbs(); bindGo($('#content'));
