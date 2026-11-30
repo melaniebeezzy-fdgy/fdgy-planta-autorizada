@@ -216,3 +216,11 @@ thead tr.tot td{font-weight:700;background:#EEF3F8;color:var(--navy2);border-bot
 .gl-toggle:hover{border-color:var(--blue);color:var(--blue)}
 .gl-toggle.on{background:var(--navy2);border-color:var(--navy2);color:#fff}
 .crumbs a.cur{color:var(--navy2);font-weight:700}
+
+/* Barras y tabla de ciudades: cada ciudad queda a la misma altura en ambos lados */
+.city-align .bul-leg{height:36px;margin:0;align-items:center}
+.city-align .bul{height:44px;padding:0 4px;box-sizing:border-box}
+.city-align .tbl-wrap{overflow:visible}
+.city-align table thead th{height:36px;padding-top:0;padding-bottom:0;position:static}
+.city-align table tbody tr{height:44px}
+.city-align table tbody td{padding-top:0;padding-bottom:0}

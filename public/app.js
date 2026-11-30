@@ -787,10 +787,10 @@ function viewResumen() {
     ['Productividad', fmt(a.prod), `platos / persona / mes · ${fmt(a.prodDia, 1)} por día`],
   ])}
   <div class="card"><div class="card-h"><div><h3>Ciudades de ${esc(COUNTRIES[c])}</h3><div class="q">¿Qué ciudad tiene mayor déficit? Ordenado por brecha % de la sugerida · clic en una ciudad para analizarla</div></div></div>
-    <div class="grid g2" style="grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start"><div>
+    <div class="grid g2 city-align" style="grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start"><div>
       ${bullets(cityL.map(x => ({ label: esc(x.city), sub: `${x.a.nDef} ${x.a.nDef === 1 ? "cocina" : "cocinas"} en déficit · Aut. ${fmt(x.a.autBase)}`, act: x.a.actK, req: x.a.reqK, aut: x.a.autBase, go: `city|${x.c}|${esc(x.city)}`,
         tag: x.a.gapAct == null ? '—' : stTag(stGap(x.a.gapPct), `${sgn(x.a.gapAct)} · ${pct(x.a.gapPct, 0)}`) })))}</div>
-      <div class="tbl-wrap" style="max-height:420px"><table><thead><tr><th class="l">Ciudad</th><th>Cocinas</th><th>Platos</th><th>Déficit</th><th>Exceso</th><th>Cobertura</th><th>Crec. platos</th><th>Platos / pers.</th></tr></thead><tbody>
+      <div class="tbl-wrap"><table><thead><tr><th class="l">Ciudad</th><th>Cocinas</th><th>Platos</th><th>Déficit</th><th>Exceso</th><th>Cobertura</th><th>Crec. platos</th><th>Platos / pers.</th></tr></thead><tbody>
       ${cityL.map(x => `<tr class="click" data-go="city|${x.c}|${esc(x.city)}"><td class="l"><b>${esc(x.city)}</b></td><td>${x.a.cocinas}</td><td>${fmt(x.a.platosEq)}</td><td class="neg">${sgn(x.a.defBruto)}</td><td>${sgn(x.a.excBruto)}</td><td>${x.a.cob == null ? '—' : stTag(stCob(x.a.cob), pct(x.a.cob, 0))}</td><td>${x.growth == null ? '—' : sgn(x.growth * 100, 1) + ' %'}</td><td>${fmt(x.a.prod)}</td></tr>`).join('')}
       </tbody></table></div></div>
       <div class="note" style="margin-top:8px">Activa, sugerida y autorizada se comparan sobre las mismas cocinas (las que tienen sugerida). Cada país usa su propio modelo calibrado.</div></div>
