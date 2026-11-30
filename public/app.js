@@ -948,14 +948,13 @@ function totalRow(rows, cols, a) {
 }
 function viewPlaneacion() {
   if (S.planTab === 'sim') { viewSimulador(); bindSubtabs(); return; }
-  const c = S.paisSel || S.country;
+  const c = S.country;
   renderFilters({ month: true, city: true, cc: c });
   const m = S.month;
-  const sw = `<button class="gl-toggle ${c === 'ALL' ? 'on' : ''}" id="swAll" title="Muestra Colombia, México y Perú juntos">🌐 Ver los 3 países juntos</button>`;
   const rows = rowsFor(c, m, S.city), a = aggregate(rows);
   const cols = c === 'ALL' ? [['c', 'País', r => `${FLAGS[r.c]} ${r.c}`], ...TBL_COLS] : TBL_COLS;
   $('#content').innerHTML = `${planTabs()}
-  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${sw}<div class="note" style="font-size:12px">Sugerida de <b>${mlabel(m)}</b> calculada con los platos de <b>${mlabel(prevMonth(m))}</b>${isPartial(c, prevMonth(m)) ? ` (proyectados a mes completo con datos al ${D.meta.corte_ventas})` : ''}.${isFuture(c, m) ? ' Activa y autorizada: las vigentes hoy.' : ''} ${projNote(c, m)}</div></div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div class="note" style="font-size:12px">Sugerida de <b>${mlabel(m)}</b> calculada con los platos de <b>${mlabel(prevMonth(m))}</b>${isPartial(c, prevMonth(m)) ? ` (proyectados a mes completo con datos al ${D.meta.corte_ventas})` : ''}.${isFuture(c, m) ? ' Activa y autorizada: las vigentes hoy.' : ''} ${projNote(c, m)}</div></div>
   ${strip([
     ['Autorizada · cocinas', fmt(a.autBase), baseDet(a, 'aut')],
     ['Activa · cocinas', fmt(a.actBase), baseDet(a, 'act')],
@@ -966,7 +965,6 @@ function viewPlaneacion() {
   ])}
   <div class="card"><div class="card-h"><div><h3>Planta por cocina</h3><div class="q">Clic en una cocina para ver su ficha · clic en un encabezado para ordenar · faltantes = “—”, nunca cero</div></div><button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPlan', cols).replace('</thead>', totalRow(rows, cols, a) + '</thead>')}</div>`;
   bindSubtabs(); bindGo($('#content')); bindTable('tPlan', render);
-  $('#swAll').onclick = () => { S.paisSel = (S.paisSel || S.country) === 'ALL' ? S.country : 'ALL'; S.city = ''; render(); };
   $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, CSV_COLS);
 }
 
@@ -1004,7 +1002,7 @@ function go(view, keep) {
   if (view === 'resumen' && !keep) { S.aCity = ''; S.kitchen = null; }
   if (view === 'resumen' && S.view === 'planeacion') S.month = defaultMonth(S.rc);
   // Planeación abre en el mes siguiente (planta sugerida con los platos del mes en curso)
-  if (view === 'planeacion' && S.view !== 'planeacion') { const ms = months(S.paisSel || S.country); S.month = ms[ms.length - 1]; }
+  if (view === 'planeacion' && S.view !== 'planeacion') { const ms = months(S.country); S.month = ms[ms.length - 1]; }
   S.view = view;
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
   render(); window.scrollTo(0, 0);
@@ -1012,9 +1010,8 @@ function go(view, keep) {
 /** Selector único de país (barra lateral): filtra Resumen ejecutivo, Planeación y Simulador. */
 function renderSbCountry() {
   const el = $('#sbCountry'); if (!el) return;
-  const all = S.view === 'planeacion' && S.planTab === 'planta' && S.paisSel === 'ALL';
   el.style.display = S.view === 'config' ? 'none' : '';
-  el.innerHTML = `<div class="sb-lbl">País</div>${Object.keys(COUNTRIES).map(k => `<button data-sbc="${k}" class="${!all && S.country === k ? 'on' : ''}"><span class="flag">${FLAGS[k]}</span>${COUNTRIES[k]}</button>`).join('')}${all ? '<div class="sb-note">Vista global activa en Planeación</div>' : ''}`;
+  el.innerHTML = `<div class="sb-lbl">País</div>${Object.keys(COUNTRIES).map(k => `<button data-sbc="${k}" class="${S.country === k ? 'on' : ''}"><span class="flag">${FLAGS[k]}</span>${COUNTRIES[k]}</button>`).join('')}`;
   el.querySelectorAll('[data-sbc]').forEach(b => b.onclick = () => setCountry(b.dataset.sbc));
 }
 function setCountry(k) {
@@ -1024,13 +1021,13 @@ function setCountry(k) {
 function render() {
   destroyCharts();
   renderSbCountry();
-  const mc = S.view === 'resumen' ? S.rc : S.view === 'planeacion' && S.planTab === 'planta' ? (S.paisSel || S.country) : S.country;
+  const mc = S.view === 'resumen' ? S.rc : S.view === 'planeacion' && S.planTab === 'planta' ? (S.country) : S.country;
   if (!S.month || !months(mc).includes(S.month)) S.month = defaultMonth(mc);
   if (S.city && !cities(mc).includes(S.city)) S.city = '';
   $('#viewTitle').textContent = TITLES[S.view];
   const sub = {
     resumen: () => `${COUNTRIES[S.rc]}${S.kitchen ? ' · ' + S.aCity + ' · ' + S.kitchen : S.aCity ? ' · ' + S.aCity : ''} · ${mlabel(S.month)}`,
-    planeacion: () => S.planTab === 'sim' ? 'Escenarios de crecimiento: no modifican datos reales' : `${SW_NAMES[S.paisSel || S.country]} · ${mlabel(S.month)} · ${modelFor((S.paisSel || S.country) === 'ALL' ? 'MEX' : (S.paisSel || S.country)).name}`,
+    planeacion: () => S.planTab === 'sim' ? 'Escenarios de crecimiento: no modifican datos reales' : `${SW_NAMES[S.country]} · ${mlabel(S.month)} · ${modelFor((S.country) === 'ALL' ? 'MEX' : (S.country)).name}`,
     config: () => 'Supuestos del modelo y estado de las fuentes',
   };
   $('#viewSub').textContent = sub[S.view]();
