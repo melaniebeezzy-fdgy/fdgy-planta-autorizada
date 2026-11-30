@@ -9,7 +9,7 @@ const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct
 let D = null;                 // data.json
 let K = {};                   // kitchens by id
 const S = {                   // estado de la UI
-  view: 'resumen', country: 'MEX', month: null, city: '', kitchen: null,
+  view: 'resumen', country: 'COL', month: null, city: '', kitchen: null,
   rc: 'COL',                    // país seleccionado en el resumen ejecutivo (pestañas; sin vista global)
   aCity: '',                    // ciudad seleccionada en Análisis operativo
   planTab: 'planta', cfgTab: 'metodologia',
@@ -362,7 +362,7 @@ function diagnostico(cur, prev, hist) {
 // ------------------------------------------------------------------ vista: simulador
 const SCEN = { conservador: 0.03, base: 0.08, optimista: 0.15 };
 function viewSimulador() {
-  renderFilters({ country: true, month: true, city: true });
+  renderFilters({ month: true, city: true });
   if (isFuture(S.country, S.month)) S.month = prevMonth(S.month);   // el simulador parte de un mes con platos
   const c = S.country, base = S.month, sim = S.sim;
   const model = sim.model ? D.models.models.find(m => m.id === sim.model) : modelFor(c);
@@ -773,7 +773,6 @@ function viewResumen() {
     .sort((x, y) => dir * (x[S.topKey] - y[S.topKey]) || (x.gapAct - y.gapAct)).slice(0, 10);
 
   $('#content').innerHTML = `
-  <div class="subtabs" id="rcTabs">${Object.keys(COUNTRIES).map(k => `<a data-rc="${k}" class="${k === c ? 'on' : ''}">${flagC(k)}</a>`).join('')}</div>
   <div class="answer"><div><div class="q">¿Tenemos la planta adecuada para el volumen que procesamos?</div><div class="a">${verdict}</div></div>
     <div class="meta">${mlabel(m)}${partial ? ` · datos al ${D.meta.corte_ventas}` : ''}<br>${nDefK + nExcK + a.nOk} cocinas evaluadas</div></div>
   <div class="hero-row">
@@ -817,7 +816,6 @@ function viewResumen() {
     </tbody></table></div></div>
   ${evoCards('rs')}`;
   bindGo($('#content'));
-  document.querySelectorAll('#rcTabs a').forEach(el => el.onclick = () => { S.rc = el.dataset.rc; S.country = S.rc; S.city = ''; S.aCity = ''; S.kitchen = null; if (!months(S.rc).includes(S.month)) S.month = defaultMonth(S.rc); render(); });
   $('#hmKey').onchange = e => { S.hmKey = e.target.value; render(); };
   $('#topKey').onchange = e => { S.topKey = e.target.value; render(); };
   drawEvo('rs', c, S.city);
@@ -828,15 +826,13 @@ function crumbs() {
   const c = S.country, cs = cities(c).filter(ct => D.rows.some(r => r.c === c && r.city === ct));
   const ks = D.kitchens.filter(k => k.country === c && k.city === S.aCity && D.rows.some(r => r.k === k.id)).sort((a, b) => a.id.localeCompare(b.id));
   const lvl = S.kitchen ? 'Cocina' : S.aCity ? 'Ciudad' : 'País';
-  return `<div class="crumbs"><a data-crumb="root">Foodology</a><span class="sep">›</span>
-    <select id="bcC" class="${!S.aCity ? 'cur' : ''}">${Object.keys(COUNTRIES).map(k => `<option value="${k}" ${c === k ? 'selected' : ''}>${flagC(k)}</option>`).join('')}</select><span class="sep">›</span>
+  return `<div class="crumbs"><a data-crumb="root" class="${!S.aCity ? 'cur' : ''}">${flagC(c)}</a><span class="sep">›</span>
     <select id="bcCity" class="${S.aCity && !S.kitchen ? 'cur' : ''}"><option value="">Todas las ciudades</option>${cs.map(x => `<option ${S.aCity === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
     ${S.aCity ? `<span class="sep">›</span><select id="bcK" class="${S.kitchen ? 'cur' : ''}"><option value="">Todas las cocinas</option>${ks.map(k => `<option value="${esc(k.id)}" ${S.kitchen === k.id ? 'selected' : ''}>${esc(k.id)}</option>`).join('')}</select>` : ''}
     <span class="lvl">Nivel: <b>${lvl}</b> · ${mlabel(S.month)} ${projNote(c, S.month)}</span></div>`;
 }
 function bindCrumbs() {
   $('[data-crumb=root]').onclick = () => { S.aCity = ''; S.kitchen = null; go('resumen', true); };
-  $('#bcC').onchange = e => openCountry(e.target.value);
   $('#bcCity').onchange = e => { S.aCity = e.target.value; S.kitchen = null; render(); };
   $('#bcK') && ($('#bcK').onchange = e => { S.kitchen = e.target.value || null; render(); });
 }
@@ -955,7 +951,7 @@ function viewPlaneacion() {
   const c = S.paisSel || S.country;
   renderFilters({ month: true, city: true, cc: c });
   const m = S.month;
-  const sw = `<div class="pais-switch">${['COL', 'MEX', 'PER', 'ALL'].map(k => `<button data-sw="${k}" class="${c === k ? 'on' : ''}"><span class="flag">${FLAGS[k]}</span>${SW_NAMES[k]}</button>`).join('')}</div>`;
+  const sw = `<button class="gl-toggle ${c === 'ALL' ? 'on' : ''}" id="swAll" title="Muestra Colombia, México y Perú juntos">🌐 Ver los 3 países juntos</button>`;
   const rows = rowsFor(c, m, S.city), a = aggregate(rows);
   const cols = c === 'ALL' ? [['c', 'País', r => `${FLAGS[r.c]} ${r.c}`], ...TBL_COLS] : TBL_COLS;
   $('#content').innerHTML = `${planTabs()}
@@ -970,7 +966,7 @@ function viewPlaneacion() {
   ])}
   <div class="card"><div class="card-h"><div><h3>Planta por cocina</h3><div class="q">Clic en una cocina para ver su ficha · clic en un encabezado para ordenar · faltantes = “—”, nunca cero</div></div><button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPlan', cols).replace('</thead>', totalRow(rows, cols, a) + '</thead>')}</div>`;
   bindSubtabs(); bindGo($('#content')); bindTable('tPlan', render);
-  document.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { S.paisSel = b.dataset.sw; if (b.dataset.sw !== 'ALL') S.country = b.dataset.sw; S.city = ''; render(); });
+  $('#swAll').onclick = () => { S.paisSel = (S.paisSel || S.country) === 'ALL' ? S.country : 'ALL'; S.city = ''; render(); };
   $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, CSV_COLS);
 }
 
@@ -1013,8 +1009,21 @@ function go(view, keep) {
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
   render(); window.scrollTo(0, 0);
 }
+/** Selector único de país (barra lateral): filtra Resumen ejecutivo, Planeación y Simulador. */
+function renderSbCountry() {
+  const el = $('#sbCountry'); if (!el) return;
+  const all = S.view === 'planeacion' && S.planTab === 'planta' && S.paisSel === 'ALL';
+  el.style.display = S.view === 'config' ? 'none' : '';
+  el.innerHTML = `<div class="sb-lbl">País</div>${Object.keys(COUNTRIES).map(k => `<button data-sbc="${k}" class="${!all && S.country === k ? 'on' : ''}"><span class="flag">${FLAGS[k]}</span>${COUNTRIES[k]}</button>`).join('')}${all ? '<div class="sb-note">Vista global activa en Planeación</div>' : ''}`;
+  el.querySelectorAll('[data-sbc]').forEach(b => b.onclick = () => setCountry(b.dataset.sbc));
+}
+function setCountry(k) {
+  S.country = S.rc = S.paisSel = k; S.city = ''; S.aCity = ''; S.kitchen = null;
+  render();
+}
 function render() {
   destroyCharts();
+  renderSbCountry();
   const mc = S.view === 'resumen' ? S.rc : S.view === 'planeacion' && S.planTab === 'planta' ? (S.paisSel || S.country) : S.country;
   if (!S.month || !months(mc).includes(S.month)) S.month = defaultMonth(mc);
   if (S.city && !cities(mc).includes(S.city)) S.city = '';

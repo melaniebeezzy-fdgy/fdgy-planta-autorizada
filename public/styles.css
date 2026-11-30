@@ -204,3 +204,15 @@ th.sortable.asc::after{content:' ▲';font-size:8px;color:var(--blue)}
 th.sortable.desc::after{content:' ▼';font-size:8px;color:var(--blue)}
 
 thead tr.tot td{font-weight:700;background:#EEF3F8;color:var(--navy2);border-bottom:2px solid var(--line);border-top:1px solid var(--line)}
+
+.sb-country{padding:14px 12px 4px;display:flex;flex-direction:column;gap:6px}
+.sb-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.45);padding:0 4px 2px}
+.sb-country button{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:9px 12px;font-size:13px;font-weight:500;cursor:pointer;text-align:left;font-family:inherit;transition:background .15s}
+.sb-country button:hover{background:rgba(255,255,255,.12);color:#fff}
+.sb-country button.on{background:var(--cyan);border-color:var(--cyan);color:#fff;font-weight:600;box-shadow:0 2px 8px rgba(15,158,213,.35)}
+.sb-country .flag{font-size:16px;line-height:1}
+.sb-note{font-size:10.5px;color:rgba(255,255,255,.5);padding:2px 4px}
+.gl-toggle{background:#fff;border:1px solid var(--line);color:var(--ink2);border-radius:20px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+.gl-toggle:hover{border-color:var(--blue);color:var(--blue)}
+.gl-toggle.on{background:var(--navy2);border-color:var(--navy2);color:#fff}
+.crumbs a.cur{color:var(--navy2);font-weight:700}
