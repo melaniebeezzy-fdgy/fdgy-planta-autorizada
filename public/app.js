@@ -302,7 +302,7 @@ const TBL_COLS = [
   ['gapAct', 'Act − Sug', r => `<span class="${r.gapAct < 0 ? 'neg' : r.gapAct > 0 ? '' : 'pos'}">${sgn(r.gapAct)}</span>`],
   ['gapAut', 'Aut − Sug', r => sgn(r.gapAut)], ['cob', 'Cobertura', r => pct(r.cob, 0)], ['util', 'Utilización', r => pct(r.util, 0)],
   ['vac', 'Vacantes'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['pedidos', 'Pedidos'],
-  ['prodMes', 'Platos/pers.', r => fmt(r.prodMes)], ['pph', 'Pl/h prod.', r => fmt(r.pph, 1)],
+  ['prodMes', 'Platos/pers.', r => fmt(r.prodMes)], 
   ['extras_falta', 'HE falta pers.'], ['estado', 'Estado', r => chip(r.estado)],
 ];
 let sortKey = 'gapAct', sortDir = 1;
