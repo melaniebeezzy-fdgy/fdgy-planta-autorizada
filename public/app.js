@@ -775,7 +775,7 @@ function viewResumen() {
   $('#content').innerHTML = `
   <div class="answer"><div><div class="q">¿Tenemos la planta adecuada para el volumen que procesamos?</div><div class="a">${verdict}</div></div></div>
   <div class="hero-row">
-    ${hero('Personal activo', C.act, fmt(a.actK), `Cocinas con sugerida · Avatar<br>Total Avatar ${fmt(a.act)} (incluye CP y cocinas sin operación)`)}
+    ${hero('Personal activo', C.act, fmt(a.actK), `Cocinas con sugerida · Avatar<br>Total Avatar ${fmt(a.act)} (incluye cocinas sin ventas del mes)`)}
     ${hero('Personal sugerido (requerido)', C.req, fmt(a.reqK), `Modelo de horas productivas<br>Platos ${partial ? 'proyectados' : 'del mes'} ponderados por tiempo de marca`)}
     ${hero('Brecha de personal', null, a.gapAct == null ? '—' : stTag(stGap(a.gapPct), sgn(a.gapAct)).replace('class="st', 'style="font-size:24px;padding:2px 12px" class="st'), `Déficit <b class="neg">${sgn(a.defBruto)}</b> · Exceso <b>${sgn(a.excBruto)}</b><br>Activa − sugerida, por cocina`)}
     ${isFuture(c, m) ? hero('Platos base de la planeación', C.vol, ...futPlatos(c, m, a)) : hero('Platos terminados', C.vol, fmt(a.platos), partial ? `Real al ${D.meta.corte_ventas}<br>Proyección del mes: <b>${fmt(a.platosEq)}</b> ${projNote(c, m)}` : `${deltaTxt(a.platosEq, p.platosEq)}<br>${fmt(a.pedidos)} pedidos`)}
