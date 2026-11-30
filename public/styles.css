@@ -224,3 +224,18 @@ thead tr.tot td{font-weight:700;background:#EEF3F8;color:var(--navy2);border-bot
 .city-align table thead th{height:36px;padding-top:0;padding-bottom:0;position:static}
 .city-align table tbody tr{height:44px}
 .city-align table tbody td{padding-top:0;padding-bottom:0}
+
+/* Menú lateral ocultable */
+#sidebar{transition:transform .22s ease}
+main{transition:margin-left .22s ease}
+body.sb-hidden #sidebar{transform:translateX(-100%)}
+body.sb-hidden main{margin-left:0}
+.tb-title{display:flex;align-items:center;gap:14px}
+.sb-toggle{display:inline-flex;flex-direction:column;justify-content:center;gap:4px;width:36px;height:36px;padding:0 9px;background:#fff;border:1px solid var(--line);border-radius:9px;cursor:pointer;flex:none}
+.sb-toggle span{display:block;height:2px;background:var(--navy2);border-radius:2px}
+.sb-toggle:hover{border-color:var(--blue);background:#F4F8FB}
+/* Tabla de planeación: la columna Cocina queda fija al desplazar a la derecha */
+#tPlan th:first-child,#tPlan td:first-child{position:sticky;left:0;z-index:2;background:#fff;box-shadow:1px 0 0 var(--line);min-width:170px}
+#tPlan th:first-child{z-index:4;background:#F7F9FB}
+#tPlan thead tr.tot td:first-child{background:#EEF3F8;z-index:3}
+#tPlan tbody tr:hover td:first-child{background:#F7FAFD}

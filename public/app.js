@@ -1094,3 +1094,14 @@ loadData().then(d => {
   document.querySelectorAll('#nav a').forEach(a => a.onclick = () => { if (a.dataset.sub) { if (a.dataset.view === 'planeacion') S.planTab = a.dataset.sub; else S.cfgTab = a.dataset.sub; } go(a.dataset.view); });
   render();
 }).catch(e => { $('#content').innerHTML = `<div class="card">No se pudieron cargar los datos: ${esc(e.message)}</div>`; });
+
+// Menú lateral: ocultar / mostrar (se recuerda la última elección en este navegador)
+(function () {
+  const btn = document.getElementById('sbToggle'); if (!btn) return;
+  try { if (localStorage.getItem('sb-hidden') === '1') document.body.classList.add('sb-hidden'); } catch (e) { /* sin almacenamiento */ }
+  btn.onclick = () => {
+    const h = document.body.classList.toggle('sb-hidden');
+    try { localStorage.setItem('sb-hidden', h ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 260);   // redibuja las gráficas al nuevo ancho
+  };
+})();
