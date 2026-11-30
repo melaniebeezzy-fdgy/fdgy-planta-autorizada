@@ -917,9 +917,9 @@ function anCocina() {
       </tbody></table></div>
       <div class="note" style="margin-top:6px">Mix del mes: <b>${c.factorMix != null ? '×' + fmt(c.factorMix, 2) : '—'}</b> (platos estándar ÷ platos). Mayor a 1: la cocina vende marcas más lentas que el promedio del país.</div></div>
   </div>
-  ${(() => { const eq = equipos(c); if (!eq) return ''; return `<div class="card"><h3>Equipos de la cocina <span class="hint">personas por cargo (Avatar) y platos por marca · la planta sugerida se calcula para la cocina completa</span></h3>
-    <div class="tbl-wrap"><table><thead><tr><th class="l">Equipo</th><th class="l">Marcas</th><th>Personas activas</th><th>Platos</th><th>Platos / persona</th></tr></thead><tbody>
-    ${eq.map(e => `<tr><td class="l"><b>${esc(e.label)}</b></td><td class="l" style="white-space:normal;max-width:420px">${esc(e.marcas)}</td><td>${fmt(e.act)}</td><td>${fmt(e.platos)}</td><td>${fmt(e.prod)}</td></tr>`).join('')}
+  ${(() => { const eq = equipos(c); if (!eq) return ''; return `<div class="card"><h3>Equipos de la cocina <span class="hint">personas por cargo (Avatar) y platos por marca · la sugerida de la cocina completa se reparte según los platos ponderados del mes base (mínimo 1 por equipo)</span></h3>
+    <div class="tbl-wrap"><table><thead><tr><th class="l">Equipo</th><th class="l">Marcas</th><th>Personas activas</th><th>Sugerida</th><th>Brecha</th><th>Platos</th><th>Platos / persona</th></tr></thead><tbody>
+    ${eq.map(e => `<tr><td class="l"><b>${esc(e.label)}</b></td><td class="l" style="white-space:normal;max-width:420px">${esc(e.marcas)}</td><td>${fmt(e.act)}</td><td>${fmt(e.req)}</td><td>${sgn(e.gap)}</td><td>${fmt(e.platos)}</td><td>${fmt(e.prod)}</td></tr>`).join('')}
     </tbody></table></div></div>`; })()}
   <div class="card"><h3>Detalle mensual <button class="ghost" id="dlK">Descargar CSV</button></h3>${table(hist.slice().reverse(), 'tK', [['m', 'Mes', r => `${mlabel(r.m)}${r.parcial ? '<span class="badge p">proyectado</span>' : ''}`], ['aut', 'Aut.'], ['act', 'Activa'], ['req', 'Sug.'], ['gapAct', 'Brecha', r => sgn(r.gapAct)], ['vac', 'Vac.'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['pedidos', 'Pedidos'], ['prodMes', 'Pl/pers.', r => fmt(r.prodMes)], ['extras_falta', 'HE falta'], ['estado', 'Estado', r => chip(r.estado)]], false, true)}</div>`;
   bindCrumbs();
@@ -944,11 +944,19 @@ function equipos(r) {
   const sh = x => (x && x.platos && x.sp?.platos != null) ? x.sp.platos / x.platos : null;
   const s = r.futuro ? sh(IDX.get(r.k + '|' + prevMonth(r.m))) : sh(r);
   const actS = r.sp?.act ?? null, actC = r.act != null && actS != null ? r.act - actS : null;
-  const mk = (id, label, act, f, marcas) => {
+  // Sugerida por equipo: se reparte la de la cocina completa según los platos ponderados del mes base (mes anterior)
+  const base = IDX.get(r.k + '|' + prevMonth(r.m));
+  const pS = base && base.platos_pond && base.sp?.pond != null ? base.sp.pond / base.platos_pond : null;
+  let reqS = null, reqC = null;
+  if (r.req != null && pS != null) { reqS = Math.max(sp.sushi.min ?? 1, Math.round(r.req * pS)); reqC = Math.max(sp.cocina.min ?? 1, r.req - reqS); }
+  const tol = S.params.tolerancia || 0;
+  const mk = (id, label, act, f, marcas, req) => {
+    const gap = act != null && req != null ? act - req : null;
+    const estado = gap == null ? 'pendiente' : gap < -tol ? 'deficit' : gap > tol ? 'exceso' : 'adecuada';
     const platos = r.platos != null && s != null ? r.platos * f : null, eq = r.platosEq != null && s != null && !r.futuro ? r.platosEq * f : null;
-    return { id, label, act, platos, prod: eq != null && act ? eq / act : null, marcas };
+    return { id, label, act, req, gap, estado, platos, prod: eq != null && act ? eq / act : null, marcas };
   };
-  return [mk('cocina', sp.cocina.label, actC, 1 - (s ?? 0), 'Todas las demás marcas'), mk('sushi', sp.sushi.label, actS, s ?? 0, sp.sushi.marcas.map(m => m.replace(/\b\w/g, c => c.toUpperCase())).join(' · '))];
+  return [mk('cocina', sp.cocina.label, actC, 1 - (s ?? 0), 'Todas las demás marcas', reqC), mk('sushi', sp.sushi.label, actS, s ?? 0, sp.sushi.marcas.map(m => m.replace(/\b\w/g, c => c.toUpperCase())).join(' · '), reqS)];
 }
 S.expand = new Set();
 /** Inserta, bajo cada cocina con dos equipos de la tabla de planeación, sus dos filas desplegables. */
@@ -964,7 +972,7 @@ function splitRows(tableId, cols) {
     const html = eq.map(e => `<tr class="sub" data-sub="${esc(kid)}" style="${open ? '' : 'display:none'}">${cols.map((c, i) => {
       const k = c[0]; let v = na;
       if (i === 0) return `<td class="l sub-name" title="${esc(e.marcas)}">${esc(e.label)}</td>`;
-      if (k === 'city') v = esc(r.city); else if (k === 'act') v = fmt(e.act); else if (k === 'platos') v = e.platos == null ? na : fmt(e.platos); else if (k === 'prodMes') v = e.prod == null ? na : fmt(e.prod);
+      if (k === 'city') v = esc(r.city); else if (k === 'act') v = fmt(e.act); else if (k === 'req') v = fmt(e.req); else if (k === 'gapAct') v = e.gap == null ? na : `<span class="${e.gap < 0 ? 'neg' : e.gap > 0 ? '' : 'pos'}">${sgn(e.gap)}</span>`; else if (k === 'estado') v = chip(e.estado); else if (k === 'platos') v = e.platos == null ? na : fmt(e.platos); else if (k === 'prodMes') v = e.prod == null ? na : fmt(e.prod);
       return `<td class="${['k', 'city', 'estado'].includes(k) ? 'l' : ''}">${v}</td>`; }).join('')}</tr>`).join('');
     tr.insertAdjacentHTML('afterend', html);
   });

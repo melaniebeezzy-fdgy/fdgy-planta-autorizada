@@ -1,10 +1,11 @@
 {
- "_doc": "Cocinas que operan con dos equipos distintos. 'sushi' = marcas de sushi (platos) y cargos de Avatar (personas); 'cocina' = todo lo demás. Las horas de turno no se pueden separar por equipo, por eso la planta sugerida se calcula para la cocina completa.",
+ "_doc": "Cocinas que operan con dos equipos distintos. 'sushi' = marcas de sushi (platos) y cargos de Avatar (personas); 'cocina' = todo lo demás. Las horas de turno no se pueden separar por equipo, por eso la planta sugerida se calcula para la cocina completa y se reparte entre los equipos según los platos ponderados del mes base (mínimo min_sugerida por equipo).",
  "01 SAN ISIDRO": {
   "country": "PER",
-  "cocina": { "label": "San Isidro cocina" },
+  "cocina": { "label": "San Isidro cocina", "min_sugerida": 1 },
   "sushi": {
    "label": "San Isidro sushi",
+   "min_sugerida": 1,
    "marcas": ["hanshi sushi bar", "rolls by sho", "rolls by sho turbo", "sushi by noz", "sushi by noz turbo"],
    "cargos": ["ITAMAE", "ROLLEADOR"]
   }
