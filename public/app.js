@@ -1067,10 +1067,15 @@ new MutationObserver(() => { if (!_enh) _enh = requestAnimationFrame(enhanceAll)
 
 async function loadData() {
   // 1) API en vivo (Redshift: ventas, IF, horas, Avatar; + autorizada de People); 2) respaldo estático si la API falla o no está configurada
-  try {
-    const r = await fetch('/api/data');
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detalle || `HTTP ${r.status}`);
-    return await r.json();
+  let ultimo;
+  for (let i = 0; i < 2; i++) {          // un reintento: la primera llamada tras un despliegue puede fallar en frío
+    try {
+      const r = await fetch('/api/data');
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detalle || `HTTP ${r.status}`);
+      return await r.json();
+    } catch (e) { ultimo = e; if (i === 0) await new Promise(res => setTimeout(res, 2500)); }
+  }
+  try { throw ultimo;
   } catch (e) {
     console.warn('API no disponible, uso data.json:', e.message);
     const d = await (await fetch('data.json')).json();
@@ -1084,7 +1089,7 @@ loadData().then(d => {
   calibrate();
   S.month = defaultMonth('ALL');
   const live = d.meta.origen === 'redshift';
-  $('#sideFoot').innerHTML = `<span style="color:${live ? '#5DD39E' : '#F1C40F'}">●</span> ${live ? 'En vivo · Redshift' : 'Respaldo estático'}<br>Ventas hasta ${d.meta.corte_ventas}<br>Actualizado ${String(d.meta.generado).replace('T', ' ')} UTC<br>Planta activa: Avatar · Autorizada: People/Avatar`;
+  $('#sideFoot').innerHTML = `<span style="color:${live ? '#5DD39E' : '#F1C40F'}">●</span> ${live ? 'En vivo · Redshift' : `Respaldo estático<span title="${esc(d.meta.error_api || '')}" style="cursor:help"> ⓘ</span>`}<br>${!live && d.meta.error_api ? `<span style="opacity:.7">Motivo: ${esc(String(d.meta.error_api).slice(0, 90))}</span><br>` : ''}Ventas hasta ${d.meta.corte_ventas}<br>Actualizado ${String(d.meta.generado).replace('T', ' ')} UTC<br>Planta activa: Avatar · Autorizada: People/Avatar`;
   if (!live) d.quality.unshift({ nivel: 'alta', pais: 'TODOS', msg: `La API no respondió (${d.meta.error_api || 'sin detalle'}); se muestran los datos estáticos del ${d.meta.corte_ventas}.` });
   document.querySelectorAll('#nav a').forEach(a => a.onclick = () => { if (a.dataset.sub) { if (a.dataset.view === 'planeacion') S.planTab = a.dataset.sub; else S.cfgTab = a.dataset.sub; } go(a.dataset.view); });
   render();
