@@ -10,14 +10,17 @@ let D = null;                 // data.json
 let K = {};                   // kitchens by id
 const S = {                   // estado de la UI
   view: 'resumen', country: 'MEX', month: null, city: '', kitchen: null,
-  params: { tolerancia: 0, modelo: {}, sinCP: true },
+  rc: 'ALL',                    // filtro País del resumen ejecutivo (ALL = Foodology)
+  aCity: '',                    // ciudad seleccionada en Análisis operativo
+  planTab: 'planta', cfgTab: 'metodologia',
+  params: { tolerancia: 0, modelo: {}, sinCP: true, umbral: { brecha: 0.05, cobOk: 0.97, cobWarn: 0.90 } },
   sim: { growth: 8, scenario: 'base', months: 1, perK: {}, model: null, actOverride: {} },
 };
 const charts = [];
 
 // ------------------------------------------------------------------ utils
 const $ = (s, el = document) => el.querySelector(s);
-const fmt = (v, d = 0) => (v == null || isNaN(v)) ? '—' : Number(v).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v, d = 0) => (v == null || isNaN(v)) ? '—' : (Number(v) + 0).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/^-(0(,0+)?)$/, '$1');
 const pct = (v, d = 1) => (v == null || !isFinite(v)) ? '—' : (v * 100).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }) + ' %';
 const sgn = (v, d = 0) => (v == null || isNaN(v)) ? '—' : (v > 0 ? '+' : '') + fmt(v, d);
 const mlabel = m => m ? `${MES[+m.slice(5, 7) - 1]}-${m.slice(2, 4)}` : '';
@@ -133,6 +136,10 @@ function calc(r, model) {
   o.prodMes = (o.platosEq != null && o.act) ? o.platosEq / o.act : null;
   o.prodDia = (r.platos != null && r.dias && o.act) ? r.platos / r.dias / o.act : null;
   o.ifv = r.if_ord ? 1 - r.if_quejas / r.if_ord : null;
+  // On Time (WTS): solo plataformas con dato de espera del domiciliario; sin dato si cubre < 30 % de las órdenes
+  o.ot = (r.ot_base && r.if_ord && r.ot_base >= 0.3 * r.if_ord) ? 1 - r.ot_tarde / r.ot_base : null;
+  o.gapPct = (o.gapAct != null && o.req) ? o.gapAct / o.req : null;
+  o.heFaltaPct = (r.extras_falta != null && r.horas) ? r.extras_falta / r.horas : null;
   const tol = S.params.tolerancia;
   o.estado = (o.gapAct == null) ? 'pendiente' : (o.gapAct < -tol ? 'deficit' : (o.gapAct > tol ? 'exceso' : 'adecuada'));
   return o;
@@ -170,14 +177,24 @@ function aggregate(rows) {
   const otros = kit.filter(r => r.req == null && (r.aut || r.act));
   a.autOtros = sumN(otros, r => r.aut); a.actOtros = sumN(otros, r => r.act);
   a.otrosTxt = otros.map(r => `${r.k} (${r.aut ?? 0} aut / ${r.act ?? 0} act)`).join(', ');
-  a.cob = (a.act != null && a.aut) ? a.act / a.aut : null;
+  a.cobTot = (a.act != null && a.aut) ? a.act / a.aut : null;   // incluye CP y cocinas sin operación
   const kp = kit.filter(r => r.act && r.platosEq);
   a.prod = kp.length ? sum(kp, r => r.platosEq) / sum(kp, r => r.act) : null;              // ratio de totales
   a.prodAvg = kp.length ? sum(kp, r => r.prodMes) / kp.length : null;                       // promedio de ratios
   const kd = kit.filter(r => r.prodDia != null);
   a.prodDia = kd.length ? sum(kd, r => r.platos) / sum(kd, r => r.dias * r.act) : null;
   a.ifv = a.ifOrd ? 1 - a.ifQ / a.ifOrd : null;
+  a.cob = a.autBase ? (a.actBase ?? 0) / a.autBase : null;   // misma base que la sugerida: cocinas con sugerida
   a.avgPlatos = a.cocinas ? a.platosEq / a.cocinas : null;
+  // brecha bruta: la neta compensa déficits con excesos de otras cocinas
+  a.defBruto = withAll.length ? sum(withAll, r => Math.min(0, r.gapAct)) : null;
+  a.excBruto = withAll.length ? sum(withAll, r => Math.max(0, r.gapAct)) : null;
+  a.gapPct = a.reqK ? a.gapAct / a.reqK : null;
+  a.nAutInsuf = kit.filter(r => r.gapAut != null && r.gapAut < 0).length;
+  const ko = kit.filter(r => r.ot != null);
+  a.otBase = sum(ko, r => r.ot_base); a.ot = a.otBase ? 1 - sum(ko, r => r.ot_tarde) / a.otBase : null;
+  const kh = kit.filter(r => r.horas);
+  a.heFaltaPct = kh.length ? sum(kh, r => r.extras_falta || 0) / sum(kh, r => r.horas) : null;
   return a;
 }
 function months(country) { return [...new Set(D.rows.filter(r => !country || country === 'ALL' || r.c === country).map(r => r.m))].sort(); }
@@ -195,8 +212,10 @@ const SW_NAMES = { COL: 'Colombia', MEX: 'México', PER: 'Perú', ALL: 'Global' 
 function renderFilters(opts) {
   const f = $('#filters'); let h = '';
   const CC = opts.cc || S.country;
+  if (opts.rc) h += `<div class="f"><label>País</label><select id="fRc">${[['ALL', 'Todos · Foodology'], ...Object.entries(COUNTRIES)].map(([k, v]) => `<option value="${k}" ${S.rc === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
   if (opts.country) h += `<div class="f"><label>País</label><select id="fCountry">${Object.entries(COUNTRIES).map(([k, v]) => `<option value="${k}" ${S.country === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
   if (opts.month) {
+    if (!months(CC).includes(S.month)) S.month = defaultMonth(CC);
     const ms = months(CC).slice().reverse();
     h += `<div class="f"><label>Mes</label><select id="fMonth">${ms.map(m => `<option value="${m}" ${S.month === m ? 'selected' : ''}>${mlabel(m)}${isPartial(CC, m) ? ' (parcial)' : ''}</option>`).join('')}</select></div>`;
   }
@@ -208,6 +227,7 @@ function renderFilters(opts) {
   }
   f.innerHTML = h;
   $('#fCountry')?.addEventListener('change', e => { S.country = e.target.value; S.city = ''; S.month = defaultMonth(S.country); S.kitchen = null; render(); });
+  $('#fRc')?.addEventListener('change', e => { S.rc = e.target.value; S.city = ''; if (S.rc !== 'ALL') S.country = S.rc; if (!months(S.rc).includes(S.month)) S.month = defaultMonth(S.rc); render(); });
   $('#fMonth')?.addEventListener('change', e => { S.month = e.target.value; render(); });
   $('#fCity')?.addEventListener('change', e => { S.city = e.target.value; S.kitchen = null; render(); });
   $('#fKitchen')?.addEventListener('change', e => { S.kitchen = e.target.value; render(); });
@@ -246,91 +266,6 @@ function rankBars(rows, key, color, n = 8) {
     <b style="text-align:right">${sgn(r[key])}</b></div>`).join('') || '<div class="muted">Ninguna</div>'}</div>`;
 }
 
-// ------------------------------------------------------------------ vista: resumen
-function viewResumen() {
-  renderFilters({ country: true, month: true, city: true });
-  const m = S.month, c = S.country;
-  const rows = rowsFor(c, m, S.city), prev = rowsFor(c, prevMonth(m), S.city);
-  const a = aggregate(rows), p = aggregate(prev);
-  const partial = isPartial(c, m);
-  const kit = kitchenRows(rows);
-  const def = kit.filter(r => r.gapAct != null && r.gapAct < 0).sort((x, y) => x.gapAct - y.gapAct);
-  const exc = kit.filter(r => r.gapAct != null && r.gapAct > 0).sort((x, y) => y.gapAct - x.gapAct);
-  const model = modelFor(c);
-
-  // comparativo 3 países (sin mezclar: cada uno su propio mes más reciente con planta)
-  const comp = Object.keys(COUNTRIES).map(cc => { const mm = cc === c ? m : defaultMonth(cc); return { cc, mm, a: aggregate(rowsFor(cc, mm, '')) }; });
-
-  $('#content').innerHTML = `
-  ${partial ? `<div class="warn">Mes en curso con datos hasta el ${D.meta.corte_ventas}. Los platos se proyectan a mes completo (run-rate) para calcular la planta sugerida; la variación frente al mes anterior usa la proyección.</div>` : ''}
-  <div class="section-title">Personal</div>
-  <div class="grid g4">
-    ${kpi('Planta autorizada · cocinas', fmt(a.autBase), `${c === 'PER' ? 'Avatar' : 'People'} · ${baseDet(a, 'aut')}`, C.aut)}
-    ${kpi('Planta activa · cocinas', fmt(a.actBase), a.act == null ? 'Sin dato de Avatar para el mes' : `Avatar · ${baseDet(a, 'act')}`, C.act)}
-    ${kpi('Planta sugerida', fmt(a.req), `${model.name.split('–')[0].trim()} · solo cocinas de delivery`, C.req)}
-    ${kpi('Cobertura de planta', pct(a.cob), 'Activa / autorizada')}
-  </div>
-  <div class="grid g4">
-    ${kpi('Brecha activa − sugerida', `<span class="${a.gapAct < 0 ? 'neg' : 'pos'}">${sgn(a.gapAct)}</span>`, `${a.nEval} cocinas con ambos datos`)}
-    ${kpi('Brecha autorizada − sugerida', `<span class="${a.gapAut < 0 ? 'neg' : 'pos'}">${sgn(a.gapAut)}</span>`, 'Cocinas con autorizada')}
-    ${kpi('Vacantes pendientes', fmt(a.vac), c === 'PER' ? 'No reportadas por People' : 'Netas (People)')}
-    ${kpi('Retiros del mes', fmt(a.retiros), a.retVol != null ? `Avatar · ${fmt(a.retVol)} voluntarios` : 'Avatar')}
-  </div>
-  <div class="section-title">Operación</div>
-  <div class="grid g5">
-    ${kpi('Platos terminados', fmt(a.platos), partial ? `Proyección mes: ${fmt(a.platosEq)}` : deltaTxt(a.platosEq, p.platosEq), C.vol)}
-    ${kpi('Pedidos', fmt(a.pedidos), partial ? '' : deltaTxt(a.pedidos, p.pedidos))}
-    ${kpi('Promedio platos / cocina', fmt(a.avgPlatos), `${a.cocinas} cocinas con venta`)}
-    ${kpi('Platos por persona (mes)', fmt(a.prod), `Promedio de ratios: ${fmt(a.prodAvg)}`)}
-    ${kpi('Platos por persona / día', fmt(a.prodDia, 1), 'Sobre días con venta')}
-  </div>
-  <div class="section-title">Eficiencia</div>
-  <div class="grid g2">
-    <div class="card"><h3>Distribución de cocinas según estado de planta <span class="hint">activa vs sugerida · tolerancia ±${S.params.tolerancia}</span></h3>${statusStack(a)}
-      <div class="note" style="margin-top:8px">IF del periodo: <b>${pct(a.ifv, 2)}</b> · Horas extra por falta de personal: <b>${fmt(a.extrasFalta)}</b> de ${fmt(a.extras)} horas extra.</div></div>
-    <div class="card"><h3>Comparativo de países <span class="hint">cada país en su último mes con planta</span></h3>
-      <div class="tbl-wrap"><table><thead><tr><th>País</th><th>Mes</th><th>Autorizada</th><th>Activa</th><th>Sugerida</th><th>Brecha act−sug</th><th>Platos/pers.</th><th>IF</th></tr></thead>
-      <tbody>${comp.map(x => `<tr><td>${COUNTRIES[x.cc]}</td><td>${mlabel(x.mm)}</td><td>${fmt(x.a.aut)}</td><td>${fmt(x.a.act)}</td><td>${fmt(x.a.req)}</td><td class="${x.a.gapAct < 0 ? 'neg' : 'pos'}">${sgn(x.a.gapAct)}</td><td>${fmt(x.a.prod)}</td><td>${pct(x.a.ifv, 2)}</td></tr>`).join('')}</tbody></table></div>
-      <div class="note">Los indicadores se calculan por país; la tabla solo los pone lado a lado.</div></div>
-  </div>
-  <div class="grid g2">
-    <div class="card"><h3>Planta autorizada vs activa vs sugerida por ciudad</h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Sugerida']])}<div class="chart-box"><canvas id="chCity"></canvas></div></div>
-    <div class="card"><h3>Evolución mensual de personal</h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Sugerida', 1]])}<div class="chart-box"><canvas id="chEvo"></canvas></div></div>
-  </div>
-  <div class="grid g2">
-    <div class="card"><h3>Volumen mensual de platos <span class="hint">mes parcial proyectado</span></h3><div class="chart-box sm"><canvas id="chVol"></canvas></div></div>
-    <div class="card"><h3>Productividad: platos por persona activa (mes)</h3><div class="chart-box sm"><canvas id="chProd"></canvas></div></div>
-  </div>
-  <div class="grid g2">
-    <div class="card"><h3>Cocinas con mayor déficit <span class="hint">activa − sugerida</span></h3>${rankBars(def, 'gapAct', C.def)}</div>
-    <div class="card"><h3>Cocinas con mayor exceso <span class="hint">activa − sugerida</span></h3>${rankBars(exc, 'gapAct', C.exc)}</div>
-  </div>`;
-
-  // por ciudad
-  const byCity = {};
-  rows.forEach(r => { const x = byCity[r.city] = byCity[r.city] || { aut: 0, act: 0, req: 0 }; x.aut += r.aut || 0; x.act += r.act || 0; x.req += r.req || 0; });
-  const cl = Object.keys(byCity).sort((x, y) => byCity[y].act - byCity[x].act);
-  mkChart($('#chCity'), { type: 'bar', data: { labels: cl, datasets: [
-    { label: 'Autorizada', data: cl.map(x => byCity[x].aut), backgroundColor: C.aut, borderRadius: 4, maxBarThickness: 18 },
-    { label: 'Activa', data: cl.map(x => byCity[x].act), backgroundColor: C.act, borderRadius: 4, maxBarThickness: 18 },
-    { label: 'Sugerida', data: cl.map(x => byCity[x].req), backgroundColor: C.req, borderRadius: 4, maxBarThickness: 18 }] },
-    options: { scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } } });
-  // evolución
-  const ms = months(c);
-  const ev = ms.map(mm => aggregate(rowsFor(c, mm, S.city)));
-  mkChart($('#chEvo'), { type: 'line', data: { labels: ms.map(mlabel), datasets: [
-    { label: 'Autorizada', data: ev.map(x => x.aut), borderColor: C.aut, backgroundColor: C.aut, borderWidth: 2, pointRadius: 2, spanGaps: false },
-    { label: 'Activa', data: ev.map(x => x.act), borderColor: C.act, backgroundColor: C.act, borderWidth: 2, pointRadius: 2 },
-    { label: 'Sugerida', data: ev.map(x => x.req), borderColor: C.req, backgroundColor: C.req, borderWidth: 2, borderDash: [5, 4], pointRadius: 2 }] },
-    options: { scales: { x: { grid: { display: false } }, y: {} } } });
-  mkChart($('#chVol'), { type: 'bar', data: { labels: ms.map(mlabel), datasets: [
-    { label: 'Platos', data: ev.map(x => x.platosEq), backgroundColor: ms.map(mm => isPartial(c, mm) ? 'rgba(122,91,181,.45)' : C.vol), borderRadius: 4, maxBarThickness: 26 }] },
-    options: { scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } } });
-  mkChart($('#chProd'), { type: 'line', data: { labels: ms.map(mlabel), datasets: [
-    { label: 'Platos/persona', data: ev.map(x => x.prod), borderColor: C.vol, backgroundColor: C.vol, borderWidth: 2, pointRadius: 3 }] },
-    options: { scales: { x: { grid: { display: false } }, y: {} } } });
-}
-
 // ------------------------------------------------------------------ vista: país
 const TBL_COLS = [
   ['k', 'Cocina', r => `<b>${esc(r.k)}</b>`], ['city', 'Ciudad'],
@@ -349,97 +284,8 @@ function table(rows, id, cols = TBL_COLS, clickable = true, keepOrder = false) {
 }
 function bindTable(id, rerender) {
   document.querySelectorAll(`#${id} th`).forEach(th => th.onclick = () => { const k = th.dataset.k; if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = 1; } rerender(); });
-  document.querySelectorAll(`#${id} tr.click`).forEach(tr => tr.onclick = () => { S.kitchen = tr.dataset.k; if (K[tr.dataset.k]) S.country = K[tr.dataset.k].country; go('cocina'); });
+  document.querySelectorAll(`#${id} tr.click`).forEach(tr => tr.onclick = () => openKitchen(tr.dataset.k));
 }
-let paisTab = 'planta';
-function viewPais() {
-  const c = S.paisSel || S.country;
-  if (!months(c).includes(S.month)) S.month = defaultMonth(c);
-  renderFilters({ month: true, city: true, cc: c });
-  const m = S.month;
-  const sw = `<div class="pais-switch">${['COL', 'MEX', 'PER', 'ALL'].map(k => `<button data-sw="${k}" class="${c === k ? 'on' : ''}"><span class="flag">${FLAGS[k]}</span>${SW_NAMES[k]}</button>`).join('')}</div>`;
-  const rows = rowsFor(c, m, S.city), a = aggregate(rows), p = aggregate(rowsFor(c, prevMonth(m), S.city));
-  const kit = kitchenRows(rows);
-  $('#content').innerHTML = `
-  ${sw}
-  ${c === 'ALL' ? `<div class="note">Vista global: suma de personas y platos de los tres países, cada cocina con la sugerida de su propio país. Para analizar un país úsalo por separado.</div>` : ''}
-  ${isPartial(c, m) ? `<div class="warn">Mes parcial (datos hasta ${D.meta.corte_ventas}). Planta sugerida y productividad mensual usan platos proyectados a mes completo.</div>` : ''}
-  <div class="grid g6">
-    ${kpi('Autorizada cocinas', fmt(a.autBase), baseDet(a, 'aut'), C.aut)}${kpi('Activa cocinas', fmt(a.actBase), baseDet(a, 'act'), C.act)}
-    ${kpi('Sugerida', fmt(a.req), `Aut − Sug: <b class="${a.gapAut < 0 ? 'neg' : 'pos'}">${sgn(a.gapAut)}</b>`, C.req)}
-    ${kpi('Act − Sug', `<span class="${a.gapAct < 0 ? 'neg' : 'pos'}">${sgn(a.gapAct)}</span>`, `${a.nDef} en déficit · ${a.nExc} en exceso`)}
-    ${kpi('Platos', fmt(a.platosEq), isPartial(c, m) ? 'proyectado' : deltaTxt(a.platosEq, p.platosEq), C.vol)}
-    ${kpi('IF', pct(a.ifv, 2), `${fmt(a.ifQ)} quejas / ${fmt(a.ifOrd)} órdenes`)}
-  </div>
-  <div class="card">
-    <div class="tabs">${[['planta', 'Planta actual vs sugerida'], ['volumen', 'Volumen'], ['productividad', 'Productividad'], ['relaciones', 'Relaciones']].map(([k, t]) => `<a data-t="${k}" class="${paisTab === k ? 'on' : ''}">${t}</a>`).join('')}</div>
-    <div id="tabBody"></div>
-  </div>`;
-  document.querySelectorAll('.tabs a').forEach(t => t.onclick = () => { paisTab = t.dataset.t; viewPais(); });
-  document.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => {
-    S.paisSel = b.dataset.sw; if (b.dataset.sw !== 'ALL') S.country = b.dataset.sw;
-    S.city = ''; S.month = defaultMonth(S.paisSel); render(); });
-  const body = $('#tabBody');
-
-  if (paisTab === 'planta') {
-    const cols = c === 'ALL' ? [['c', 'País', r => `${FLAGS[r.c]} ${r.c}`], ...TBL_COLS] : TBL_COLS;
-    body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div class="note">Clic en una cocina para ver su ficha. Clic en un encabezado para ordenar. Faltantes se muestran como “—”, nunca como cero.</div>
-      <button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPais', cols)}`;
-    bindTable('tPais', viewPais);
-    $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, [['c', 'pais'], ['m', 'mes'], ['k', 'kitchen_id'], ['city', 'ciudad'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug'], [r => r.cob?.toFixed(3), 'cobertura'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona_mes'], [r => r.prodDia?.toFixed(2), 'platos_persona_dia'], [r => r.ifv?.toFixed(4), 'if'], ['extras_falta', 'horas_extra_falta_personal'], ['estado', 'estado']]);
-  }
-  if (paisTab === 'volumen') {
-    body.innerHTML = `<div class="grid g2">
-      <div><h3 style="font-size:12px">Platos por cocina (${mlabel(m)})</h3><div class="chart-box" style="height:${Math.max(260, kit.filter(r => r.platos).length * 18 + 40)}px"><canvas id="chK"></canvas></div></div>
-      <div><h3 style="font-size:12px">Evolución mensual · platos y pedidos</h3>${legend([[C.vol, 'Platos'], ['#156082', 'Pedidos']])}<div class="chart-box lg"><canvas id="chM"></canvas></div></div></div>`;
-    const kk = kit.filter(r => r.platos).sort((x, y) => y.platos - x.platos);
-    mkChart($('#chK'), { type: 'bar', data: { labels: kk.map(r => r.k), datasets: [{ label: 'Platos', data: kk.map(r => r.platos), backgroundColor: C.vol, borderRadius: 4, maxBarThickness: 12 }] },
-      options: { indexAxis: 'y', scales: { x: { beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: 9.5 } } } } } });
-    const ms = months(c); const ev = ms.map(mm => aggregate(rowsFor(c, mm, S.city)));
-    mkChart($('#chM'), { type: 'line', data: { labels: ms.map(mlabel), datasets: [
-      { label: 'Platos', data: ev.map(x => x.platosEq), borderColor: C.vol, backgroundColor: C.vol, borderWidth: 2, pointRadius: 2 },
-      { label: 'Pedidos', data: ev.map(x => x.pedidos == null ? null : (isPartial(c, ms[ev.indexOf(x)]) ? x.pedidos / (D.rows.find(r => r.c === c && r.m === ms[ev.indexOf(x)])?.dias_trans) * (D.rows.find(r => r.c === c && r.m === ms[ev.indexOf(x)])?.dias_mes) : x.pedidos)), borderColor: '#156082', backgroundColor: '#156082', borderWidth: 2, pointRadius: 2 }] },
-      options: { scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } } });
-  }
-  if (paisTab === 'productividad') {
-    const kp = kit.filter(r => r.prodMes != null).sort((x, y) => y.prodMes - x.prodMes);
-    const pr = rowsFor(c, prevMonth(m), S.city); const pm = Object.fromEntries(pr.map(r => [r.k, r]));
-    body.innerHTML = `<div class="note" style="margin-bottom:8px"><b>Ratio de totales</b> (Σ platos / Σ activos): ${fmt(a.prod)} platos/persona/mes · <b>Promedio de ratios por cocina</b>: ${fmt(a.prodAvg)} · <b>Diario</b> (Σ platos / Σ días con venta × activos): ${fmt(a.prodDia, 1)}. Los dos primeros no son intercambiables: el promedio de ratios da el mismo peso a una cocina pequeña que a una grande.</div>
-      <div class="grid g2"><div><div class="chart-box lg"><canvas id="chP"></canvas></div></div>
-      <div>${table(kp.map(r => Object.assign({}, r, { prodPrev: pm[r.k]?.prodMes, prodVar: pm[r.k]?.prodMes ? r.prodMes / pm[r.k].prodMes - 1 : null })), 'tProd',
-        [['k', 'Cocina', r => `<b>${esc(r.k)}</b>`], ['act', 'Activa'], ['platosEq', 'Platos (mes)', r => fmt(r.platosEq)], ['prodMes', 'Pl/pers. mes', r => fmt(r.prodMes)], ['prodDia', 'Pl/pers. día', r => fmt(r.prodDia, 1)], ['prodVar', 'Var. mes ant.', r => r.prodVar == null ? '—' : `<span class="${r.prodVar < 0 ? 'neg' : 'pos'}">${sgn(r.prodVar * 100, 1)} %</span>`]])}</div></div>`;
-    bindTable('tProd', viewPais);
-    mkChart($('#chP'), { type: 'bar', data: { labels: kp.map(r => r.k), datasets: [{ label: 'Platos/persona', data: kp.map(r => r.prodMes), backgroundColor: C.vol, borderRadius: 4, maxBarThickness: 12 }] },
-      options: { indexAxis: 'y', scales: { x: { beginAtZero: true }, y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: 9.5 } } } } } });
-  }
-  if (paisTab === 'relaciones') {
-    // panel: todas las cocinas-mes del país con datos
-    const panel = D.rows.filter(r => c === 'ALL' || r.c === c).map(r => calc(r)).filter(r => !r.isCP && r.gapAct != null && r.ifv != null && r.ifv < 0.999 && r.if_ord > 300 && !r.parcial);
-    const corr = (xs, ys) => { const n = xs.length; if (n < 8) return null; const mx = sum(xs, x => x) / n, my = sum(ys, y => y) / n; let sxy = 0, sx = 0, sy = 0; for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sx += (xs[i] - mx) ** 2; sy += (ys[i] - my) ** 2; } return sxy / Math.sqrt(sx * sy); };
-    const r1 = corr(panel.map(r => r.gapAct / r.req), panel.map(r => r.ifv));
-    const pe = panel.filter(r => r.extras_falta != null && r.horas);
-    const r2 = corr(pe.map(r => r.gapAct / r.req), pe.map(r => r.extras_falta / r.horas));
-    const grp = e => panel.filter(r => r.estado === e);
-    const ifG = e => { const g = grp(e); return g.length ? 1 - sum(g, r => r.if_quejas) / sum(g, r => r.if_ord) : null; };
-    const intr = v => v == null ? 'datos insuficientes' : Math.abs(v) < 0.1 ? 'sin asociación apreciable' : Math.abs(v) < 0.3 ? 'asociación débil' : Math.abs(v) < 0.5 ? 'asociación moderada' : 'asociación fuerte';
-    body.innerHTML = `<div class="grid g3">
-      ${kpi('Correlación brecha % ↔ IF', r1 == null ? '—' : fmt(r1, 2), `${intr(r1)} · n=${panel.length} cocina-mes`)}
-      ${kpi('Correlación brecha % ↔ % horas extra por falta de personal', r2 == null ? '—' : fmt(r2, 2), `${intr(r2)} · n=${pe.length}`)}
-      ${kpi('IF por estado de planta', `${pct(ifG('deficit'), 2)} / ${pct(ifG('adecuada'), 2)} / ${pct(ifG('exceso'), 2)}`, 'déficit / adecuada / exceso')}
-    </div>
-    <div class="grid g2" style="margin-top:12px">
-      <div><h3 style="font-size:12px">Brecha de personal (% de la sugerida) vs IF · cada punto = cocina-mes</h3><div class="chart-box lg"><canvas id="chS1"></canvas></div></div>
-      <div><h3 style="font-size:12px">Brecha de personal vs % de horas extra por falta de personal</h3><div class="chart-box lg"><canvas id="chS2"></canvas></div></div>
-    </div>
-    <div class="note" style="margin-top:8px">Correlación de Pearson sobre meses completos con más de 300 órdenes; se excluyen cocinas con IF de 100 % (sin reseñas, p. ej. canales POS). Una asociación no prueba causalidad: el volumen, la mezcla de marcas, la antigüedad del equipo o la rotación pueden explicar ambos indicadores a la vez.</div>`;
-    const sc = (el, pts, ylab, yfmt) => mkChart(el, { type: 'scatter', data: { datasets: [{ data: pts, backgroundColor: pts.map(p => p.x < 0 ? 'rgba(192,57,43,.55)' : p.x > 0 ? 'rgba(183,134,11,.55)' : 'rgba(46,139,87,.6)'), pointRadius: 4, pointHoverRadius: 6 }] },
-      options: { interaction: { mode: 'nearest', intersect: true }, plugins: { tooltip: { callbacks: { label: ctx => `${ctx.raw.k} ${mlabel(ctx.raw.m)} · brecha ${fmt(ctx.raw.x, 0)} % · ${ylab} ${yfmt(ctx.raw.y)}` } } },
-        scales: { x: { title: { display: true, text: 'Brecha activa − sugerida (% de la sugerida)' } }, y: { title: { display: true, text: ylab } } } } });
-    sc($('#chS1'), panel.map(r => ({ x: r.gapAct / r.req * 100, y: r.ifv * 100, k: r.k, m: r.m })), 'IF %', v => fmt(v, 2) + ' %');
-    sc($('#chS2'), pe.map(r => ({ x: r.gapAct / r.req * 100, y: r.extras_falta / r.horas * 100, k: r.k, m: r.m })), 'HE falta personal %', v => fmt(v, 2) + ' %');
-  }
-}
-
 // ------------------------------------------------------------------ vista: cocina
 function diagnostico(cur, prev, hist) {
   const out = [];
@@ -482,53 +328,6 @@ function diagnostico(cur, prev, hist) {
   else if (prev && cur.platosEq > prev.platosEq * 1.1 && cur.act != null && prev.act != null && cur.act <= prev.act) rec = 'El volumen crece sin aumento de planta: revisar si la capacidad actual es suficiente para sostener el volumen proyectado.';
   return `<ul>${out.map(x => `<li>${x}</li>`).join('')}</ul>${rec ? `<p style="margin:8px 0 0"><b>Recomendación:</b> ${rec}</p>` : ''}`;
 }
-function viewCocina() {
-  renderFilters({ country: true, month: true, city: true, kitchen: true });
-  const kid = S.kitchen; if (!kid) { $('#content').innerHTML = '<div class="card">Sin cocinas.</div>'; return; }
-  const k = K[kid];
-  const hist = D.rows.filter(r => r.k === kid).map(r => calc(r)).sort((a, b) => a.m.localeCompare(b.m));
-  const cur = hist.find(h => h.m === S.month), prev = hist.find(h => h.m === prevMonth(S.month));
-  const mk = D.marca_k.filter(x => x.k === kid && x.m === S.month).sort((a, b) => b.pedidos - a.pedidos);
-  const totMk = sum(mk, x => x.pedidos);
-  $('#viewSub').innerHTML = `${esc(k.name)} · ${COUNTRIES[k.country]} · ${esc(k.city)} · <span class="mono">${esc(kid)}</span> · ${k.type === 'PRODUCTION_CENTER' ? 'Centro de producción' : 'Cocina'} · ${k.status === 'ACTIVE' ? 'Activa' : 'Inactiva'} · ${mlabel(S.month)}`;
-  const c = cur || {};
-  $('#content').innerHTML = `
-  <div class="grid g5">
-    ${kpi('Planta autorizada', fmt(c.aut), c.aut_src ? `Fuente: ${c.aut_src}` : '', C.aut)}${kpi('Planta activa', fmt(c.act), `${c.act_src === 'avatar' ? 'Avatar' : ''}${c.act_people != null ? ` · People: ${fmt(c.act_people)}` : ''} ${deltaTxt(c.act, prev?.act)}`, C.act)}
-    ${kpi('Planta sugerida', (c.isCP || c.isPF) ? 'n/a' : fmt(c.req), (c.isCP || c.isPF) ? 'El modelo aplica solo a cocinas de delivery' : `Platos mes: ${fmt(c.platosEq)}`, C.req)}
-    ${kpi('Diferencia act − req', `<span class="${c.gapAct < 0 ? 'neg' : 'pos'}">${sgn(c.gapAct)}</span>`, c.estado ? chip(c.estado) : '')}
-    ${kpi('Cobertura', pct(c.cob, 0), 'Activa / autorizada')}
-  </div>
-  <div class="grid g5">
-    ${kpi('Platos terminados', fmt(c.platos), c.parcial ? `Parcial · proyección ${fmt(c.platosEq)}` : deltaTxt(c.platosEq, prev?.platosEq), C.vol)}
-    ${kpi('Pedidos', fmt(c.pedidos), c.dias ? `${c.dias} días con venta` : '')}
-    ${kpi('Platos por persona', fmt(c.prodMes), `${fmt(c.prodDia, 1)} por día`)}
-    ${kpi('IF', pct(c.ifv, 2), c.if_quejas != null ? `${fmt(c.if_quejas)} quejas` : '')}
-    ${kpi('Horas productivas', fmt(c.hpReal), c.hpReq != null ? `Necesarias: ${fmt(c.hpReq)} · ${fmt(c.pph, 1)} platos/h` : '')}
-  </div>
-  <div class="card"><h3>Diagnóstico automático <span class="hint">generado con los datos del periodo</span></h3><div class="diag">${diagnostico(cur, prev, hist.filter(h => h.m <= S.month))}</div></div>
-  <div class="grid g2">
-    <div class="card"><h3>Histórico de personal</h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Sugerida', 1]])}<div class="chart-box"><canvas id="chH1"></canvas></div></div>
-    <div class="card"><h3>Platos terminados por mes <span class="hint">barra clara = mes parcial proyectado</span></h3><div class="chart-box"><canvas id="chH2"></canvas></div></div>
-  </div>
-  <div class="grid g2">
-    <div class="card"><h3>Productividad (platos por persona activa, mes)</h3><div class="chart-box sm"><canvas id="chH3"></canvas></div></div>
-    <div class="card"><h3>Marcas del mes <span class="hint">por pedidos</span></h3><div class="bars-h">${mk.map(x => `<div class="row"><span title="${esc(x.marca)}">${esc(x.marca)}</span><div class="track"><div class="fill" style="width:${x.pedidos / (mk[0]?.pedidos || 1) * 100}%;background:${C.act}"></div></div><b style="text-align:right">${pct(x.pedidos / totMk, 0)}</b></div>`).join('') || '<div class="muted">Sin ventas</div>'}</div></div>
-  </div>
-  <div class="card"><h3>Detalle mensual <button class="ghost" id="dlK">Descargar CSV</button></h3>${table(hist.slice().reverse(), 'tK', [['m', 'Mes', r => `${mlabel(r.m)}${r.parcial ? '<span class="badge p">parcial</span>' : ''}`], ['aut', 'Autorizada'], ['act', 'Activa'], ['req', 'Sugerida'], ['gapAct', 'Act − Sug', r => sgn(r.gapAct)], ['vac', 'Vacantes'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['pedidos', 'Pedidos'], ['prodMes', 'Pl/pers.', r => fmt(r.prodMes)], ['ifv', 'IF', r => pct(r.ifv, 2)], ['extras_falta', 'HE falta pers.'], ['estado', 'Estado', r => chip(r.estado)]], false, true)}</div>`;
-  $('#dlK').onclick = () => downloadCSV(`cocina_${kid}.csv`, hist, [['m', 'mes'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona'], [r => r.ifv?.toFixed(4), 'if'], ['estado', 'estado']]);
-  const lab = hist.map(h => mlabel(h.m));
-  mkChart($('#chH1'), { type: 'line', data: { labels: lab, datasets: [
-    { label: 'Autorizada', data: hist.map(h => h.aut), borderColor: C.aut, backgroundColor: C.aut, borderWidth: 2, pointRadius: 2, stepped: 'middle' },
-    { label: 'Activa', data: hist.map(h => h.act), borderColor: C.act, backgroundColor: C.act, borderWidth: 2, pointRadius: 3 },
-    { label: 'Sugerida', data: hist.map(h => h.req), borderColor: C.req, backgroundColor: C.req, borderWidth: 2, borderDash: [5, 4], pointRadius: 2 }] },
-    options: { scales: { x: { grid: { display: false } }, y: { beginAtZero: false, ticks: { precision: 0 } } } } });
-  mkChart($('#chH2'), { type: 'bar', data: { labels: lab, datasets: [{ label: 'Platos', data: hist.map(h => h.platosEq), backgroundColor: hist.map(h => h.parcial ? 'rgba(122,91,181,.45)' : C.vol), borderRadius: 4, maxBarThickness: 26 }] },
-    options: { scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } } });
-  mkChart($('#chH3'), { type: 'line', data: { labels: lab, datasets: [{ label: 'Platos/persona', data: hist.map(h => h.prodMes), borderColor: C.vol, backgroundColor: C.vol, borderWidth: 2, pointRadius: 3 }] },
-    options: { scales: { x: { grid: { display: false } }, y: {} } } });
-}
-
 // ------------------------------------------------------------------ vista: simulador
 const SCEN = { conservador: 0.03, base: 0.08, optimista: 0.15 };
 function viewSimulador() {
@@ -547,7 +346,7 @@ function viewSimulador() {
   });
   const T = f => sumN(res, f);
   const tAct = sumN(res.filter(r => r.act != null), r => r.act), tReqA = sumN(res.filter(r => r.act != null), r => r.req);
-  $('#content').innerHTML = `
+  $('#content').innerHTML = planTabs() + `
   <div class="warn">Los escenarios viven solo en esta sesión del navegador. No modifican ni sobrescriben datos históricos. <span class="chip st-proy">Proyectado</span></div>
   <div class="card"><h3>Parámetros del escenario</h3>
     <div class="filters" style="justify-content:flex-start">
@@ -589,6 +388,7 @@ function viewSimulador() {
   document.querySelectorAll('input[data-g]').forEach(i => i.onchange = () => { sim.perK[i.dataset.g] = +i.value; viewSimulador(); });
   document.querySelectorAll('input[data-a]').forEach(i => i.onchange = () => { sim.actOverride[i.dataset.a] = i.value === '' ? null : +i.value; viewSimulador(); });
   $('#sDl').onclick = () => downloadCSV(`escenario_${c}_${target}.csv`, res, [['k', 'kitchen_id'], ['city', 'ciudad'], [r => r.platosBase?.toFixed(0), 'platos_base'], [r => (r.g * 100).toFixed(1), 'crecimiento_pct'], [r => r.proj?.toFixed(0), 'platos_proyectados'], ['reqBase', 'sugeridas_actual'], ['req', 'sugeridas_proyectadas'], ['aut', 'autorizada'], ['act', 'activa_simulada'], ['gap', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug']]);
+  bindSubtabs();
 }
 
 // ------------------------------------------------------------------ vista: metodología
@@ -646,13 +446,13 @@ function viewMetodologia() {
           <li><b>El mes en curso se proyecta.</b> Si vamos en el día ${D.rows.find(r => r.parcial)?.dias_trans ?? '—'}, los platos se llevan a mes completo para no subestimar la planta.</li>
           <li><b>El modelo se recalibra solo cada mes</b> con datos nuevos; por eso la sugerida de una misma cocina puede moverse un poco entre meses.</li>
           <li><b>Perú tiene pocos datos</b> para calibrar: tómalo con más cautela.</li>
-          <li>Los datos faltantes se muestran como “—”, nunca como cero. Los detalles de cada fuente están en <i>Calidad de datos</i>.</li>
+          <li>Los datos faltantes se muestran como “—”, nunca como cero. Los detalles de cada fuente están en <i>Configuración › Calidad de datos</i>.</li>
         </ul>
       </div>
     </div>
   </div>
   <div class="section-title" style="margin-top:4px">Detalle técnico</div>`;
-  $('#content').innerHTML = simple + `
+  $('#content').innerHTML = cfgTabs() + simple + `
   <div class="grid g2">
   <div class="card"><h3>Modelo 3 · Horas productivas <span class="hint">modelo por defecto</span></h3><div class="formula">1. Horas productivas reales = horas registradas en Avatar
                             − turnos × (${p.alimentacion_h_turno} h alimentación + ${p.no_productivo_min_dia} min no productivos)
@@ -676,6 +476,12 @@ function viewMetodologia() {
       <div class="f"><label>Meses para calibrar</label><input type="number" id="p_cm" min="2" max="12" value="${p.calib_meses}"></div>
       <div class="f"><label>Tolerancia “adecuada” (personas)</label><input type="number" id="pTol" min="0" max="3" value="${S.params.tolerancia}"></div>
     </div>
+    <h3 style="font-size:12px;margin-top:12px">Umbrales de semáforo <span class="hint">solo colorean; no cambian cálculos</span></h3>
+    <div class="grid g3">
+      <div class="f"><label>Brecha país/ciudad (± % sugerida)</label><input type="number" id="uBr" min="0" max="30" step="1" value="${Math.round(UMB().brecha * 100)}"></div>
+      <div class="f"><label>Cobertura verde desde (%)</label><input type="number" id="uCo" min="50" max="110" step="1" value="${Math.round(UMB().cobOk * 100)}"></div>
+      <div class="f"><label>Cobertura ámbar desde (%)</label><input type="number" id="uCw" min="50" max="110" step="1" value="${Math.round(UMB().cobWarn * 100)}"></div>
+    </div>
     <h3 style="font-size:12px;margin-top:12px">Modelo por país</h3>
     ${Object.keys(COUNTRIES).map(c => `<div class="f" style="margin-bottom:6px"><label>${COUNTRIES[c]}</label><select data-mc="${c}">${ms.map(mm => `<option value="${mm.id}" ${modelFor(c).id === mm.id ? 'selected' : ''}>${esc(mm.name)}</option>`).join('')}</select></div>`).join('')}
     <p class="note">Para dejar un cambio fijo, edita <span class="mono">config/capacity_models.json</span> y haz push.</p></div>
@@ -686,10 +492,22 @@ function viewMetodologia() {
   <div class="card"><h3>Otras fórmulas</h3><div class="formula">Platos del mes        = Σ unidades principales de pedidos Finalized (order_items)
 Mes en curso         = platos / días transcurridos × días del mes
 Brecha vs sugerida   = activa − sugerida      (negativo = déficit)
-Cobertura de planta  = activa / autorizada
+Cobertura de planta  = activa / autorizada   (mismas cocinas: las que tienen sugerida)
 Platos/hora prod.    = platos / horas productivas reales
 Platos/persona (mes) = platos_mes / activa
-IF                   = 1 − Σ órdenes con queja / Σ órdenes</div></div>
+IF                   = 1 − Σ órdenes con queja / Σ órdenes
+On Time (WTS)        = 1 − Σ órdenes con espera del domiciliario > 5 min / Σ órdenes con dato de espera
+                       (solo Rappi, Uber y DiDi; sin dato si cubre < 30 % de las órdenes; feb–may 2026 sin dato)
+Déficit bruto        = Σ brechas negativas por cocina   ·   Exceso bruto = Σ brechas positivas
+Brecha neta          = déficit bruto + exceso bruto      (compensa cocinas: úsala con cuidado)
+Productividad        = Σ platos del mes (proyectados en mes en curso) / Σ planta activa de las mismas cocinas</div></div>
+  <div class="card"><h3>Vigencias</h3><div class="tbl-wrap"><table><thead><tr><th class="l">Concepto</th><th class="l">País</th><th class="l">Desde</th><th class="l">Valor</th></tr></thead><tbody>
+    ${Object.entries(p.jornada_semanal).flatMap(([c, sch]) => sch.map(x => `<tr><td class="l">Jornada legal semanal</td><td class="l">${COUNTRIES[c] || c}</td><td class="l">${x.desde}</td><td class="l">${x.h} h · ${fmt((x.h - p.dias_semana * p.no_productivo_min_dia / 60) * 52 / 12, 1)} h productivas / persona / mes</td></tr>`)).join('')}
+    <tr><td class="l">Planta autorizada desde Avatar</td><td class="l">Perú</td><td class="l">2026-04</td><td class="l">Antes de esa fecha no hay histórico de autorizada en Redshift</td></tr>
+    <tr><td class="l">Planta autorizada desde People</td><td class="l">México y Colombia</td><td class="l">último corte semanal de cada mes</td><td class="l">Reporte Data Vacantes</td></tr>
+    <tr><td class="l">Calibración del modelo</td><td class="l">Todos</td><td class="l">últimos ${p.calib_meses} meses completos</td><td class="l">Se recalcula automáticamente con cada carga de datos</td></tr>
+    <tr><td class="l">On Time (WTS)</td><td class="l">Todos</td><td class="l">2026-06 (y nov-25 a ene-26)</td><td class="l">feb–may 2026 sin dato de espera del domiciliario en la fuente</td></tr>
+    </tbody></table></div></div>
   <div class="card"><h3>Modelos de referencia del Excel original</h3><div class="tbl-wrap"><table><thead><tr><th class="l">Modelo</th><th>Pendiente</th><th>Intercepto</th><th class="l">Origen</th></tr></thead>
     <tbody>${ms.filter(mm => mm.type !== 'horas').map(mm => `<tr><td class="l"><b>${esc(mm.name)}</b></td><td>${mm.slope}</td><td>${mm.intercept}</td><td class="l" style="white-space:normal;max-width:420px">${esc(mm.source)}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="grid g2">
@@ -703,6 +521,9 @@ IF                   = 1 − Σ órdenes con queja / Σ órdenes</div></div>
   setP('#p_min', 'min_personas'); setP('#p_pmo', 'platos_min_operacion'); setP('#p_buf', 'buffer_pct'); setP('#p_cm', 'calib_meses');
   document.querySelectorAll('select[data-mc]').forEach(sel => sel.onchange = () => { S.params.modelo[sel.dataset.mc] = sel.value; });
   $('#pTol').onchange = e => { S.params.tolerancia = Math.max(0, +e.target.value); };
+  const setU = (id, key) => { $(id).onchange = e => { S.params.umbral[key] = Math.max(0, +e.target.value) / 100; }; };
+  setU('#uBr', 'brecha'); setU('#uCo', 'cobOk'); setU('#uCw', 'cobWarn');
+  bindSubtabs();
 }
 
 // ------------------------------------------------------------------ vista: calidad
@@ -712,7 +533,13 @@ function viewCalidad() {
   const cov = (c, m, f) => { const rs = D.rows.filter(r => r.c === c && r.m === m && K[r.k]?.type === 'KITCHEN' && r.platos); return rs.length ? rs.filter(f).length / rs.length : null; };
   const cell = v => v == null ? '<td class="na">—</td>' : `<td style="background:${v >= 0.95 ? '#E3F2EA' : v >= 0.5 ? '#FBF1D9' : '#F9E5E3'}">${pct(v, 0)}</td>`;
   const dup = (() => { const s = new Set(), d = []; D.rows.forEach(r => { const k = r.c + r.m + r.k; if (s.has(k)) d.push(k); s.add(k); }); return d.length; })();
-  $('#content').innerHTML = `
+  const live = D.meta.origen === 'redshift';
+  $('#content').innerHTML = cfgTabs() + `
+  <div class="card"><h3>Estado de las conexiones</h3><div class="tbl-wrap"><table><thead><tr><th class="l">Fuente</th><th class="l">Estado</th><th class="l">Última actualización</th></tr></thead><tbody>
+    <tr><td class="l">Redshift (ventas, IF, On Time, turnos, Avatar)</td><td class="l"><span class="conn"><i style="background:${live ? '#2E8B57' : '#B7860B'}"></i>${live ? 'En vivo vía /api/data' : 'Sin conexión: respaldo estático'}</span>${!live && D.meta.error_api ? `<div class="note">${esc(D.meta.error_api)}</div>` : ''}</td><td class="l">${String(D.meta.generado).replace('T', ' ')} UTC · ventas hasta ${D.meta.corte_ventas}</td></tr>
+    <tr><td class="l">People (autorizada y vacantes MEX/COL)</td><td class="l"><span class="conn"><i style="background:#0B769F"></i>Archivo cargado en el repositorio</span></td><td class="l">${esc(D.meta.people_generado || '—')}</td></tr>
+    <tr><td class="l">Maestro de KPIs (tipo de cocina)</td><td class="l"><span class="conn"><i style="background:#0B769F"></i>Archivo cargado en el repositorio</span></td><td class="l">${D.kitchens.filter(k => k.tipo_src === 'maestro').length} cocinas del maestro · ${D.kitchens.filter(k => k.tipo_src !== 'maestro').length} inferidas</td></tr>
+    </tbody></table></div></div>
   <div class="grid g4">
     ${kpi('Registros cocina-mes', fmt(D.rows.length))}${kpi('Cocinas en catálogo', fmt(D.kitchens.length))}
     ${kpi('Duplicados cocina-mes', fmt(dup), dup ? 'Revisar' : 'Sin duplicados')}${kpi('Corte de ventas', D.meta.corte_ventas, 'Mes en curso marcado como parcial')}
@@ -724,27 +551,431 @@ function viewCalidad() {
     <tr><td class="l">Planta activa</td>${ms.map(m => cell(cov(c, m, r => r.act != null))).join('')}</tr>
     <tr><td class="l">Planta autorizada</td>${ms.map(m => cell(cov(c, m, r => r.aut != null))).join('')}</tr>
     <tr><td class="l">IF</td>${ms.map(m => cell(cov(c, m, r => r.if_ord))).join('')}</tr>
+    <tr><td class="l">On Time (WTS)</td>${ms.map(m => cell(cov(c, m, r => calc(r).ot != null))).join('')}</tr>
     <tr><td class="l">Turnos (Avatar)</td>${ms.map(m => cell(cov(c, m, r => r.horas))).join('')}</tr></tbody></table></div>`).join('')}
   </div>`;
+  bindSubtabs();
 }
 
-// ------------------------------------------------------------------ router
-const TITLES = { resumen: 'Resumen general', pais: 'Planta sugerida', cocina: 'Detalle por cocina', simulador: 'Simulador de planta', metodologia: 'Metodología', calidad: 'Calidad de datos' };
-function go(view, country) {
-  S.view = view; if (view === 'pais') { paisTab = 'planta'; S.paisSel = S.paisSel || S.country; }
-  if (country) { S.country = country; S.city = ''; S.month = defaultMonth(country); }
+// ================================================================== v2 · componentes
+const ST = { def: { g: '▼', t: 'Déficit' }, exc: { g: '▲', t: 'Exceso' }, ok: { g: '●', t: 'Adecuada' }, na: { g: '·', t: 'Sin dato' } };
+const UMB = () => S.params.umbral;
+/** Estado de una brecha agregada (país / ciudad) según % de la sugerida. */
+const stGap = p => (p == null || !isFinite(p)) ? 'na' : p < -UMB().brecha ? 'def' : p > UMB().brecha ? 'exc' : 'ok';
+/** Estado de cobertura (activa ÷ autorizada). */
+const stCob = v => v == null ? 'na' : v > 1.10 ? 'exc' : v >= UMB().cobOk ? 'ok' : v >= UMB().cobWarn ? 'exc' : 'def';
+/** Estado de una cocina: usa la tolerancia en personas (igual que la columna Estado). */
+const stK = r => ({ deficit: 'def', exceso: 'exc', adecuada: 'ok', pendiente: 'na' }[r.estado] || 'na');
+const stTag = (s, txt) => `<span class="st st-${s}" title="${ST[s].t}"><i>${ST[s].g}</i>${txt}</span>`;
+const gapTag = (gap, s) => gap == null ? '<span class="na">—</span>' : stTag(s, sgn(gap));
+const SEQ = ['#E8F3F9', '#C6E2F0', '#93C7E0', '#4FA3C9', '#1B7AA8'];   // azul informativo (secuencial)
+const STBG = { def: ['#F6D5D1', '#922B21'], exc: ['#F8E7BE', '#7A5A07'], ok: ['#D3ECDD', '#1E6B43'], na: ['#F4F5F7', '#9AA3AE'] };
+function seqCell(v, all, txt) {
+  if (v == null || !isFinite(v)) return `<td class="hc na">—</td>`;
+  const vs = all.filter(x => x != null && isFinite(x)).sort((a, b) => a - b);
+  const q = vs.length > 1 ? vs.filter(x => x < v).length / (vs.length - 1) : 0.5;
+  const i = Math.min(4, Math.floor(q * 5));
+  return `<td class="hc" style="background:${SEQ[i]};color:${i >= 3 ? '#fff' : 'var(--ink)'}">${txt}</td>`;
+}
+const stCell = (s, txt) => `<td class="hc" style="background:${STBG[s][0]};color:${STBG[s][1]}"><span style="font-size:8px">${ST[s].g}</span> ${txt}</td>`;
+function hero(label, color, value, detail) {
+  return `<div class="hero"><div class="l">${color ? `<i style="background:${color}"></i>` : ''}${label}</div><div class="v">${value}</div><div class="d">${detail}</div></div>`;
+}
+const strip = items => `<div class="strip${items.length > 8 ? ' s5' : ''}">${items.map(([l, v, d]) => `<div><div class="l" title="${esc(l)}">${l}</div><b>${v}</b><small>${d || '&nbsp;'}</small></div>`).join('')}</div>`;
+const bulLegend = () => `<div class="bul-leg"><span><i class="k-act"></i>Activa</span><span><i class="k-req"></i>Sugerida</span><span><i class="k-aut"></i>Autorizada</span></div>`;
+/** Filas bullet: barra = activa, marca sólida = sugerida, marca punteada = autorizada. */
+function bullets(items) {
+  if (!items.length) return '<div class="muted">Sin datos de planta para el periodo.</div>';
+  const max = Math.max(1, ...items.flatMap(i => [i.act, i.req, i.aut].filter(v => v != null))) * 1.04;
+  const w = v => `${v / max * 100}%`;
+  return bulLegend() + items.map(i => `<div class="bul ${i.go ? 'click' : ''}" ${i.go ? `data-go="${esc(i.go)}"` : ''} title="Activa ${fmt(i.act)} · Sugerida ${fmt(i.req)} · Autorizada ${fmt(i.aut)}">
+    <div class="bl">${i.label}${i.sub ? `<small>${i.sub}</small>` : ''}</div>
+    <div class="bt">${i.act != null ? `<div class="bb" style="width:${w(i.act)}"></div>` : ''}${i.aut != null ? `<i class="mk aut" style="left:${w(i.aut)}"></i>` : ''}${i.req != null ? `<i class="mk req" style="left:${w(i.req)}"></i>` : ''}</div>
+    <div class="bn"><b>${fmt(i.act)}</b> / ${fmt(i.req)}</div><div class="bg">${i.tag}</div></div>`).join('');
+}
+function bindGo(root = document) {
+  root.querySelectorAll('[data-go]').forEach(el => el.onclick = () => {
+    const [t, a, b] = el.dataset.go.split('|');
+    if (t === 'k') openKitchen(a); else if (t === 'city') openCity(a, b); else if (t === 'c') openCountry(a);
+  });
+}
+function openCountry(c) { S.country = c; S.aCity = ''; S.kitchen = null; go('analisis'); }
+function openCity(c, city) { S.country = c; S.aCity = city; S.kitchen = null; go('analisis'); }
+function openKitchen(k) { const kk = K[k]; if (!kk) return; S.country = kk.country; S.aCity = kk.city; S.kitchen = k; go('analisis'); }
+const flagC = c => `${FLAGS[c] || ''} ${COUNTRIES[c] || c}`;
+const projNote = (c, m) => isPartial(c, m) ? `<span class="proy" title="Mes en curso: platos proyectados a mes completo (run-rate)">PROYECTADO</span>` : '';
+const lastLabel = (lab, ms, c) => ms.map((mm, i) => isPartial(c, mm) ? `${lab[i]}*` : lab[i]);
+
+/** Agrega por ciudad (clave país|ciudad, nunca mezcla ciudades homónimas de países distintos). */
+function cityStats(c, m, onlyCity = '') {
+  const rows = rowsFor(c, m, onlyCity), prev = rowsFor(c, prevMonth(m), onlyCity);
+  const g = {}, gp = {};
+  rows.forEach(r => (g[r.c + '|' + r.city] = g[r.c + '|' + r.city] || []).push(r));
+  prev.forEach(r => (gp[r.c + '|' + r.city] = gp[r.c + '|' + r.city] || []).push(r));
+  const platosPais = {}; for (const cc of Object.keys(COUNTRIES)) platosPais[cc] = aggregate(rows.filter(r => r.c === cc)).platosEq;
+  return Object.entries(g).map(([key, rs]) => {
+    const [cc, city] = key.split('|'); const a = aggregate(rs), p = aggregate(gp[key] || []);
+    return { key, c: cc, city, a, p, rows: rs, share: (a.platosEq && platosPais[cc]) ? a.platosEq / platosPais[cc] : null,
+      growth: (a.platosEq && p.platosEq) ? a.platosEq / p.platosEq - 1 : null };
+  }).filter(x => x.a.platos || x.a.act);
+}
+/** Serie mensual para un alcance; en Foodology (ALL) un mes solo suma autorizada/activa si los 3 países tienen el dato. */
+function evo(c, city) {
+  const ms = months(c);
+  return { ms, ev: ms.map(mm => {
+    const a = aggregate(rowsFor(c, mm, city));
+    if (c === 'ALL' && !city) {
+      const per = Object.keys(COUNTRIES).map(cc => aggregate(rowsFor(cc, mm, '')));
+      if (per.some(x => x.aut == null)) a.autK = null; else a.autK = sum(per, x => x.autBase);
+    } else a.autK = a.autBase;
+    return a;
+  }) };
+}
+const lineDS = (label, data, color, ms, c, dash) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 2.5, borderDash: dash ? [5, 4] : undefined,
+  segment: { borderDash: ctx => isPartial(c, ms[ctx.p1DataIndex]) ? [3, 3] : (dash ? [5, 4] : undefined) } });
+function chartPersonal(el, c, ms, ev) {
+  mkChart(el, { type: 'line', data: { labels: lastLabel(ms.map(mlabel), ms, c), datasets: [
+    lineDS('Autorizada', ev.map(x => x.autK), C.aut, ms, c), lineDS('Activa', ev.map(x => x.actK ?? x.act), C.act, ms, c),
+    lineDS('Sugerida', ev.map(x => x.reqK ?? x.req), C.req, ms, c, true)] },
+    options: { scales: { x: { grid: { display: false } }, y: { ticks: { precision: 0 } } } } });
+}
+function chartPlatos(el, c, ms, ev) {
+  mkChart(el, { type: 'bar', data: { labels: lastLabel(ms.map(mlabel), ms, c), datasets: [{ label: 'Platos', data: ev.map(x => x.platosEq),
+    backgroundColor: ms.map(mm => isPartial(c, mm) ? 'rgba(122,91,181,.4)' : C.vol), borderRadius: 4, maxBarThickness: 24 }] },
+    options: { plugins: { tooltip: { callbacks: { label: ctx => `Platos: ${fmt(ctx.raw)}${isPartial(c, ms[ctx.dataIndex]) ? ' (proyectado)' : ''}` } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } } });
+}
+function chartProd(el, c, ms, ev) {
+  mkChart(el, { type: 'line', data: { labels: lastLabel(ms.map(mlabel), ms, c), datasets: [lineDS('Platos / persona / mes', ev.map(x => x.prod), '#0B769F', ms, c)] },
+    options: { scales: { x: { grid: { display: false } }, y: {} } } });
+}
+function chartCalidad(el, c, ms, ev) {
+  mkChart(el, { type: 'line', data: { labels: lastLabel(ms.map(mlabel), ms, c), datasets: [
+    lineDS('IF', ev.map(x => x.ifv == null ? null : x.ifv * 100), '#156082', ms, c), lineDS('On Time (WTS)', ev.map(x => x.ot == null ? null : x.ot * 100), '#0F9ED5', ms, c, true)] },
+    options: { plugins: { tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.raw == null ? 'sin dato' : fmt(ctx.raw, 2) + ' %'}` } } }, scales: { x: { grid: { display: false } }, y: { ticks: { callback: v => v + ' %' } } } } });
+}
+const evoCards = (pre, withQual = true) => `<div class="g3x">
+  <div class="card"><h3>Personal: activa vs sugerida <span class="hint">* mes proyectado</span></h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Sugerida', 1]])}<div class="chart-box sm"><canvas id="${pre}P"></canvas></div></div>
+  <div class="card"><h3>Platos terminados por mes <span class="hint">barra clara = proyección</span></h3><div class="chart-box sm" style="margin-top:22px"><canvas id="${pre}V"></canvas></div></div>
+  <div class="card"><h3>Productividad <span class="hint">platos / persona activa / mes</span></h3><div class="chart-box sm" style="margin-top:22px"><canvas id="${pre}R"></canvas></div></div>
+  </div>${withQual ? `<div class="card"><h3>Calidad operativa: IF y On Time <span class="hint">On Time = WTS (Rappi, Uber, DiDi); sin dato feb–may 2026</span></h3>${legend([['#156082', 'IF'], ['#0F9ED5', 'On Time (WTS)', 1]])}<div class="chart-box sm"><canvas id="${pre}Q"></canvas></div></div>` : ''}`;
+function drawEvo(pre, c, city, withQual = true) {
+  const { ms, ev } = evo(c, city);
+  chartPersonal($(`#${pre}P`), c, ms, ev); chartPlatos($(`#${pre}V`), c, ms, ev); chartProd($(`#${pre}R`), c, ms, ev);
+  if (withQual) chartCalidad($(`#${pre}Q`), c, ms, ev);
+}
+
+// ================================================================== v2 · Resumen ejecutivo
+const HM_COLS = [
+  ['gap', 'Brecha act − sug', -1], ['cob', 'Cobertura', -1], ['growth', 'Crec. platos', 1], ['prod', 'Platos / persona', 1],
+  ['ifv', 'IF', -1], ['ot', 'On Time', -1], ['he', 'HE falta pers.', 1],
+];
+const hmVal = (x, k) => ({ gap: x.a.gapPct, cob: x.a.cob, growth: x.growth, prod: x.a.prod, ifv: x.a.ifv, ot: x.a.ot, he: x.a.heFaltaPct })[k];
+const TOP_SORT = { gapAct: ['Déficit de personas', 1], gapPct: ['Déficit % de la sugerida', 1], platosEq: ['Platos', -1], prodMes: ['Platos por persona', -1], ifv: ['IF más bajo', 1], ot: ['On Time más bajo', 1], heFaltaPct: ['% HE por falta de personal', -1] };
+function viewResumen() {
+  renderFilters({ rc: true, month: true, city: true, cc: S.rc });
+  const c = S.rc, m = S.month, partial = isPartial(c, m);
+  const rows = rowsFor(c, m, S.city), a = aggregate(rows), p = aggregate(rowsFor(c, prevMonth(m), S.city));
+  const kit = kitchenRows(rows);
+  const nDefK = kit.filter(r => r.gapAct < 0).length, nExcK = kit.filter(r => r.gapAct > 0).length;
+  const scope = S.city ? S.city : c === 'ALL' ? 'Foodology' : COUNTRIES[c];
+  // respuesta principal
+  const verdict = a.gapAct == null ? 'Sin datos de planta activa para el periodo.'
+    : `En ${esc(scope)} faltan <b class="hl-def">${fmt(Math.abs(a.defBruto))} personas</b> en ${nDefK} cocinas y sobran <b class="hl-exc">${fmt(a.excBruto)}</b> en ${nExcK}. ${a.gapAct < 0 ? `El déficit neto es de <b>${fmt(Math.abs(a.gapAct))}</b> (${pct(Math.abs(a.gapPct), 0)} de la sugerida).` : `En neto hay <b>${fmt(a.gapAct)}</b> personas por encima de la sugerida, pero el déficit por cocina no se compensa solo: requiere redistribuir.`}`;
+  // comparativo de países (siempre los tres, mismo mes)
+  const comp = Object.keys(COUNTRIES).map(cc => ({ cc, a: aggregate(rowsFor(cc, m, '')) })).sort((x, y) => (x.a.gapPct ?? 9) - (y.a.gapPct ?? 9));
+  // ciudades
+  if (!S.hmKey) S.hmKey = 'gap';
+  const cs = cityStats(c, m, S.city).filter(x => x.a.reqK);
+  const col = HM_COLS.find(x => x[0] === S.hmKey);
+  cs.sort((x, y) => { const vx = hmVal(x, col[0]), vy = hmVal(y, col[0]); if (vx == null) return 1; if (vy == null) return -1; return col[2] < 0 ? vx - vy : vy - vx; });
+  const colVals = Object.fromEntries(HM_COLS.map(([k]) => [k, cs.map(x => hmVal(x, k))]));
+  // top 10
+  if (!S.topKey) S.topKey = 'gapAct';
+  const [, dir] = TOP_SORT[S.topKey];
+  const top = kit.filter(r => r.req != null && r.act != null && r[S.topKey] != null)
+    .sort((x, y) => dir * (x[S.topKey] - y[S.topKey]) || (x.gapAct - y.gapAct)).slice(0, 10);
+
+  $('#content').innerHTML = `
+  <div class="answer"><div><div class="q">¿Tenemos la planta adecuada para el volumen que procesamos?</div><div class="a">${verdict}</div></div>
+    <div class="meta">${mlabel(m)}${partial ? ` · datos al ${D.meta.corte_ventas}` : ''}<br>${nDefK + nExcK + a.nOk} cocinas evaluadas</div></div>
+  <div class="hero-row">
+    ${hero('Personal activo', C.act, fmt(a.actK), `Cocinas con sugerida · Avatar<br>Total Avatar ${fmt(a.act)} (incluye CP y cocinas sin operación)`)}
+    ${hero('Personal sugerido (requerido)', C.req, fmt(a.reqK), `Modelo de horas productivas<br>Según platos ${partial ? 'proyectados' : 'del mes'}`)}
+    ${hero('Brecha de personal', null, a.gapAct == null ? '—' : stTag(stGap(a.gapPct), sgn(a.gapAct)).replace('class="st', 'style="font-size:24px;padding:2px 12px" class="st'), `Déficit <b class="neg">${sgn(a.defBruto)}</b> · Exceso <b>${sgn(a.excBruto)}</b><br>Activa − sugerida, por cocina`)}
+    ${hero('Platos terminados', C.vol, fmt(a.platos), partial ? `Real al ${D.meta.corte_ventas}<br>Proyección del mes: <b>${fmt(a.platosEq)}</b> ${projNote(c, m)}` : `${deltaTxt(a.platosEq, p.platosEq)}<br>${fmt(a.pedidos)} pedidos`)}
+  </div>
+  ${strip([
+    ['Planta autorizada', fmt(a.autBase), `Cocinas con sugerida · total ${fmt(a.aut)}`],
+    ['Cobertura', stTag(stCob(a.cob), pct(a.cob, 0)), 'Activa ÷ autorizada'],
+    ['Cocinas', fmt(a.cocinas), `${a.nDef} en déficit · ${a.nExc} en exceso`],
+    ['Productividad', fmt(a.prod), `platos / persona / mes · ${fmt(a.prodDia, 1)} por día`],
+  ])}
+  <div class="card"><div class="card-h"><div><h3>Comparativo por país</h3><div class="q">¿Qué país tiene mayor déficit? Ordenado por brecha % de la sugerida · clic en un país para analizarlo</div></div></div>
+    <div class="grid g2" style="grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start"><div>
+      ${bullets(comp.map(x => ({ label: flagC(x.cc), sub: `${x.a.nDef} cocinas en déficit · Aut. ${fmt(x.a.autBase)}`, act: x.a.actK, req: x.a.reqK, aut: x.a.autBase, go: `c|${x.cc}`,
+        tag: x.a.gapAct == null ? '—' : stTag(stGap(x.a.gapPct), `${sgn(x.a.gapAct)} · ${pct(x.a.gapPct, 0)}`) })))}</div>
+      <div class="tbl-wrap"><table><thead><tr><th class="l">País</th><th>Platos</th><th>Cocinas</th><th>Déficit</th><th>Exceso</th><th>Cobertura</th><th>Platos / pers.</th><th>IF</th><th>On Time</th></tr></thead><tbody>
+      ${comp.map(x => `<tr class="click" data-go="c|${x.cc}"><td class="l"><b>${flagC(x.cc)}</b></td><td>${fmt(x.a.platosEq)}</td><td>${x.a.cocinas}</td><td class="neg">${sgn(x.a.defBruto)}</td><td>${sgn(x.a.excBruto)}</td><td>${x.a.cob == null ? '—' : stTag(stCob(x.a.cob), pct(x.a.cob, 0))}</td><td>${fmt(x.a.prod)}</td><td>${pct(x.a.ifv, 2)}</td><td>${pct(x.a.ot, 1)}</td></tr>`).join('')}
+      </tbody></table></div></div>
+      <div class="note" style="margin-top:8px">Mismo mes para los tres países; cada uno con su propio modelo calibrado. Activa, sugerida y autorizada se comparan sobre las mismas cocinas (las que tienen sugerida).</div></div>
+    <div class="card"><div class="card-h"><div><h3>Ciudades: dónde está el problema de capacidad</h3><div class="q">Clic en una ciudad para profundizar</div></div>
+      <div class="f"><label>Ordenar y resaltar por</label><select id="hmKey">${HM_COLS.map(([k, t]) => `<option value="${k}" ${S.hmKey === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+      <div class="tbl-wrap" style="max-height:460px"><table class="hm"><thead><tr><th class="l">Ciudad</th><th>Cocinas</th><th>Platos</th><th>Act / Sug</th>${HM_COLS.map(([k, t]) => `<th class="${k === S.hmKey ? 'sel' : ''}">${t}</th>`).join('')}</tr></thead><tbody>
+      ${cs.map(x => `<tr class="click" data-go="city|${x.c}|${esc(x.city)}"><td class="l"><b>${FLAGS[x.c]} ${esc(x.city)}</b></td><td>${x.a.nEval}</td><td>${fmt(x.a.platosEq)}</td><td>${fmt(x.a.actK)} / ${fmt(x.a.reqK)}</td>
+        ${HM_COLS.map(([k]) => { const v = hmVal(x, k), sel = k === S.hmKey ? ' sel' : '';
+          let cell;
+          if (k === 'gap') cell = stCell(stGap(v), `${sgn(x.a.gapAct)} <small>(${pct(v, 0)})</small>`);
+          else if (k === 'cob') cell = stCell(stCob(v), pct(v, 0));
+          else cell = seqCell(v, colVals[k], k === 'growth' ? (v == null ? '—' : sgn(v * 100, 1) + ' %') : k === 'prod' ? fmt(v) : pct(v, k === 'he' ? 1 : 2));
+          return cell.replace('class="hc', `class="hc${sel}`); }).join('')}</tr>`).join('')}
+      </tbody></table></div>
+      <div class="hm-leg"><span>${stTag('def', 'Déficit')} &lt; −${pct(UMB().brecha, 0)} de la sugerida</span><span>${stTag('ok', 'Adecuada')}</span><span>${stTag('exc', 'Exceso / atención')}</span>
+        <span>Cobertura: verde ${pct(UMB().cobOk, 0)}–110 %, ámbar ≥ ${pct(UMB().cobWarn, 0)} o &gt; 110 % (más activos que autorizados)</span><span>Informativos <span class="ramp">${SEQ.map(c => `<i style="background:${c}"></i>`).join('')}</span> menor → mayor</span></div></div>
+  <div class="card"><div class="card-h"><div><h3>Top 10 cocinas que requieren atención</h3><div class="q">${partial ? 'Platos proyectados a mes completo · ' : ''}clic para abrir la ficha de la cocina</div></div>
+    <div class="f"><label>Ordenar por</label><select id="topKey">${Object.entries(TOP_SORT).map(([k, [t]]) => `<option value="${k}" ${S.topKey === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+    <div class="tbl-wrap"><table><thead><tr><th class="l">#</th><th class="l">País</th><th class="l">Ciudad</th><th class="l">Cocina</th><th>Platos</th><th>Activa</th><th>Sugerida</th><th>Brecha</th><th>Platos / pers.</th><th>IF</th><th>On Time</th><th>HE falta pers.</th></tr></thead><tbody>
+    ${top.map((r, i) => `<tr class="click" data-go="k|${esc(r.k)}"><td class="l muted">${i + 1}</td><td class="l">${FLAGS[r.c]} ${r.c}</td><td class="l">${esc(r.city)}</td><td class="l"><b>${esc(r.k)}</b></td><td>${fmt(r.platosEq)}</td><td>${fmt(r.act)}</td><td>${fmt(r.req)}</td>
+      <td>${gapTag(r.gapAct, stK(r))}</td><td>${fmt(r.prodMes)}</td><td>${pct(r.ifv, 2)}</td><td>${pct(r.ot, 1)}</td><td>${pct(r.heFaltaPct, 1)}</td></tr>`).join('') || '<tr><td colspan="12" class="l muted">Sin cocinas con datos completos.</td></tr>'}
+    </tbody></table></div></div>
+  ${evoCards('rs')}`;
+  bindGo($('#content'));
+  $('#hmKey').onchange = e => { S.hmKey = e.target.value; render(); };
+  $('#topKey').onchange = e => { S.topKey = e.target.value; render(); };
+  drawEvo('rs', c, S.city);
+}
+
+// ================================================================== v2 · Análisis operativo (País → Ciudad → Cocina)
+function crumbs() {
+  const c = S.country, cs = cities(c).filter(ct => D.rows.some(r => r.c === c && r.city === ct));
+  const ks = D.kitchens.filter(k => k.country === c && k.city === S.aCity && D.rows.some(r => r.k === k.id)).sort((a, b) => a.id.localeCompare(b.id));
+  const lvl = S.kitchen ? 'Cocina' : S.aCity ? 'Ciudad' : 'País';
+  return `<div class="crumbs"><a data-crumb="root">Foodology</a><span class="sep">›</span>
+    <select id="bcC" class="${!S.aCity ? 'cur' : ''}">${Object.keys(COUNTRIES).map(k => `<option value="${k}" ${c === k ? 'selected' : ''}>${flagC(k)}</option>`).join('')}</select><span class="sep">›</span>
+    <select id="bcCity" class="${S.aCity && !S.kitchen ? 'cur' : ''}"><option value="">Todas las ciudades</option>${cs.map(x => `<option ${S.aCity === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+    ${S.aCity ? `<span class="sep">›</span><select id="bcK" class="${S.kitchen ? 'cur' : ''}"><option value="">Todas las cocinas</option>${ks.map(k => `<option value="${esc(k.id)}" ${S.kitchen === k.id ? 'selected' : ''}>${esc(k.id)}</option>`).join('')}</select>` : ''}
+    <span class="lvl">Nivel: <b>${lvl}</b> · ${mlabel(S.month)} ${projNote(c, S.month)}</span></div>`;
+}
+function bindCrumbs() {
+  $('[data-crumb=root]').onclick = () => { S.rc = 'ALL'; S.city = ''; go('resumen'); };
+  $('#bcC').onchange = e => openCountry(e.target.value);
+  $('#bcCity').onchange = e => { S.aCity = e.target.value; S.kitchen = null; render(); };
+  $('#bcK') && ($('#bcK').onchange = e => { S.kitchen = e.target.value || null; render(); });
+}
+function viewAnalisis() {
+  renderFilters({ month: true, cc: S.country });
+  if (S.kitchen) return anCocina();
+  if (S.aCity) return anCiudad();
+  return anPais();
+}
+function stripPersonal(a) {
+  return [
+    ['Planta autorizada', fmt(a.autBase), `cocinas con sugerida · total ${fmt(a.aut)}`],
+    ['Planta activa', fmt(a.actK), `total Avatar ${fmt(a.act)}`],
+    ['Planta sugerida', fmt(a.reqK), 'modelo horas productivas'],
+    ['Brecha', a.gapAct == null ? '—' : stTag(stGap(a.gapPct), sgn(a.gapAct)), `déficit ${sgn(a.defBruto)} · exceso ${sgn(a.excBruto)}`],
+    ['Productividad', fmt(a.prod), 'platos / persona / mes'],
+  ];
+}
+function anPais() {
+  const c = S.country, m = S.month, partial = isPartial(c, m);
+  const rows = rowsFor(c, m, ''), a = aggregate(rows), p = aggregate(rowsFor(c, prevMonth(m), ''));
+  const cs = cityStats(c, m).sort((x, y) => (y.a.platosEq || 0) - (x.a.platosEq || 0));
+  const maxP = Math.max(1, ...cs.map(x => x.a.platosEq || 0));
+  $('#content').innerHTML = `${crumbs()}
+  ${strip([
+    ['Platos terminados', fmt(a.platos), partial ? `proyección ${fmt(a.platosEq)} <span class="proy">PROY</span>` : deltaTxt(a.platosEq, p.platosEq)],
+    ['Pedidos', fmt(a.pedidos), `${fmt(a.platos && a.pedidos ? a.platos / a.pedidos : null, 2)} platos por pedido`],
+    ['Cocinas', fmt(a.cocinas), `${a.nEval} evaluadas · ${a.nDef} en déficit`],
+    ...stripPersonal(a)])}
+  <div class="card"><div class="card-h"><div><h3>Comparativo por ciudad</h3><div class="q">Volumen, capacidad y calidad de cada ciudad · clic para profundizar</div></div></div>
+    <div class="tbl-wrap"><table><thead><tr><th class="l">Ciudad</th><th class="l" style="width:22%">Platos · participación en el país</th><th>Cocinas</th><th>Autorizada</th><th>Activa</th><th>Sugerida</th><th>Brecha</th><th>Cobertura</th><th>Crec. platos</th><th>Platos / pers.</th><th>IF</th><th>On Time</th></tr></thead><tbody>
+    ${cs.map(x => `<tr class="click" data-go="city|${x.c}|${esc(x.city)}"><td class="l"><b>${esc(x.city)}</b></td>
+      <td class="l"><div style="display:flex;align-items:center;gap:8px"><div style="flex:1;height:9px;background:#F0F2F5;border-radius:3px"><div style="height:100%;width:${(x.a.platosEq || 0) / maxP * 100}%;background:${C.vol};border-radius:0 3px 3px 0"></div></div><span style="min-width:96px;text-align:right">${fmt(x.a.platosEq)} · ${pct(x.share, 0)}</span></div></td>
+      <td>${x.a.cocinas}</td><td>${fmt(x.a.autBase)}</td><td>${fmt(x.a.actK)}</td><td>${fmt(x.a.reqK)}</td><td>${x.a.gapAct == null ? '—' : stTag(stGap(x.a.gapPct), sgn(x.a.gapAct))}</td>
+      <td>${x.a.cob == null ? '—' : stTag(stCob(x.a.cob), pct(x.a.cob, 0))}</td><td>${x.growth == null ? '—' : sgn(x.growth * 100, 1) + ' %'}</td><td>${fmt(x.a.prod)}</td><td>${pct(x.a.ifv, 2)}</td><td>${pct(x.a.ot, 1)}</td></tr>`).join('')}
+    </tbody></table></div></div>
+  ${evoCards('ap')}
+  <details class="more"><summary>Relación entre brecha de planta y calidad (IF, horas extra)</summary><div id="relBody"></div></details>`;
+  bindCrumbs(); bindGo($('#content'));
+  drawEvo('ap', c, '');
+  const det = $('details.more'); det.ontoggle = () => { if (det.open && !$('#relBody').innerHTML) relaciones($('#relBody'), c); };
+}
+function anCiudad() {
+  const c = S.country, m = S.month, city = S.aCity, partial = isPartial(c, m);
+  const rows = rowsFor(c, m, city), a = aggregate(rows), p = aggregate(rowsFor(c, prevMonth(m), city));
+  const aPais = aggregate(rowsFor(c, m, ''));
+  const kit = kitchenRows(rows).filter(r => r.platos || r.act);
+  const kv = kit.filter(r => r.platosEq).sort((x, y) => y.platosEq - x.platosEq);
+  const tot = sum(kv, r => r.platosEq); let acc = 0;
+  const pareto = kv.map(r => { acc += r.platosEq; return { r, sh: r.platosEq / tot, cum: acc / tot }; });
+  const n80 = pareto.findIndex(x => x.cum >= 0.8) + 1;
+  const maxV = Math.max(1, ...kv.map(r => r.platosEq));
+  const kp = kit.filter(r => r.prodMes != null).sort((x, y) => y.prodMes - x.prodMes);
+  const maxPr = Math.max(1, ...kp.map(r => r.prodMes), a.prod || 0);
+  const kb = kit.filter(r => r.req != null || r.act != null).sort((x, y) => (x.gapAct ?? 99) - (y.gapAct ?? 99));
+  $('#content').innerHTML = `${crumbs()}
+  ${strip([
+    ['Platos de la ciudad', fmt(a.platos), partial ? `proyección ${fmt(a.platosEq)} <span class="proy">PROY</span>` : deltaTxt(a.platosEq, p.platosEq)],
+    ['Participación en el país', pct(aPais.platosEq ? a.platosEq / aPais.platosEq : null, 1), `de ${fmt(aPais.platosEq)} platos de ${COUNTRIES[c]}`],
+    ['Cocinas', fmt(a.cocinas), `${a.nDef} en déficit · ${a.nExc} en exceso`],
+    ...stripPersonal(a)])}
+  <div class="grid g2">
+    <div class="card"><div class="card-h"><div><h3>¿Dónde se concentra el volumen?</h3><div class="q">Ranking de cocinas por platos${partial ? ' (proyectados)' : ''} y participación acumulada</div></div></div>
+      <div class="pareto"><div><b>${kv.length}</b>cocinas con venta</div><div><b>${pct(pareto[0]?.sh, 0)}</b>la mayor (${esc(pareto[0]?.r.k || '—')})</div><div><b>${pct(pareto[Math.min(2, pareto.length - 1)]?.cum, 0)}</b>las 3 mayores</div><div><b>${n80 || '—'}</b>cocinas hacen el 80 %</div></div>
+      <div class="rk h"><span></span><span>Cocina</span><span>Platos</span><span class="v">Platos</span><span class="v">% ciudad</span><span class="v">Acum.</span></div>
+      ${pareto.map((x, i) => `<div class="rk click" data-go="k|${esc(x.r.k)}"><span class="n">${i + 1}</span><span class="nm" title="${esc(x.r.k)}">${esc(x.r.k)}</span><span class="tr"><i style="width:${x.r.platosEq / maxV * 100}%;background:${C.vol}"></i></span><span class="v">${fmt(x.r.platosEq)}</span><span class="v">${pct(x.sh, 0)}</span><span class="v muted">${pct(x.cum, 0)}</span></div>`).join('')}</div>
+    <div class="card"><div class="card-h"><div><h3>Planta activa vs sugerida por cocina</h3><div class="q">Ordenado de mayor déficit a mayor exceso</div></div></div>
+      ${bullets(kb.map(r => ({ label: esc(r.k), act: r.act, req: r.req, aut: r.aut, go: `k|${r.k}`, tag: r.req == null ? '<span class="muted" style="font-size:11px">sin sugerida</span>' : gapTag(r.gapAct, stK(r)) })))}</div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><div class="card-h"><div><h3>Platos por persona por cocina</h3><div class="q">Platos${partial ? ' proyectados' : ''} del mes ÷ planta activa · línea punteada = ciudad (${fmt(a.prod)})</div></div></div>
+      ${kp.map(r => `<div class="rk click" style="grid-template-columns:minmax(110px,160px) 1fr 60px 70px" data-go="k|${esc(r.k)}"><span class="nm">${esc(r.k)}</span><span class="tr"><i style="width:${r.prodMes / maxPr * 100}%;background:#0B769F"></i>${a.prod ? `<span class="ref" style="left:${a.prod / maxPr * 100}%"></span>` : ''}</span><span class="v"><b>${fmt(r.prodMes)}</b></span><span class="v muted">${fmt(r.act)} pers.</span></div>`).join('') || '<div class="muted">Sin datos</div>'}</div>
+    <div class="card"><div class="card-h"><div><h3>Calidad por cocina</h3><div class="q">IF y On Time del mes · horas extra por falta de personal</div></div></div>
+      <div class="tbl-wrap"><table><thead><tr><th class="l">Cocina</th><th>Pedidos</th><th>IF</th><th>On Time</th><th>HE falta pers.</th><th>Pl/h prod.</th></tr></thead><tbody>
+      ${kit.filter(r => r.platos && !r.sinOperacion).sort((x, y) => (x.ifv ?? 9) - (y.ifv ?? 9)).map(r => `<tr class="click" data-go="k|${esc(r.k)}"><td class="l"><b>${esc(r.k)}</b></td><td>${fmt(r.pedidos)}</td>${seqCell(r.ifv, kit.map(x => x.ifv), pct(r.ifv, 2))}${seqCell(r.ot, kit.map(x => x.ot), pct(r.ot, 1))}${seqCell(r.heFaltaPct, kit.map(x => x.heFaltaPct), pct(r.heFaltaPct, 1))}<td>${fmt(r.pph, 1)}</td></tr>`).join('')}
+      </tbody></table></div></div>
+  </div>
+  ${evoCards('ac')}
+  <div class="card"><div class="card-h"><div><h3>Detalle de cocinas de ${esc(city)}</h3><div class="q">Clic en un encabezado para ordenar · en una fila para abrir la ficha</div></div><button class="ghost" id="dlC">Descargar CSV</button></div>${table(rows, 'tCity', TBL_COLS.filter(c => c[0] !== 'city'))}</div>`;
+  bindCrumbs(); bindGo($('#content')); bindTable('tCity', render);
+  $('#dlC').onclick = () => downloadCSV(`planta_${c}_${city}_${m}.csv`, rows, CSV_COLS);
+  drawEvo('ac', c, city);
+}
+function anCocina() {
+  const kid = S.kitchen, k = K[kid];
+  const hist = D.rows.filter(r => r.k === kid).map(r => calc(r)).sort((a, b) => a.m.localeCompare(b.m));
+  const cur = hist.find(h => h.m === S.month) || {}, prev = hist.find(h => h.m === prevMonth(S.month));
+  const mk = D.marca_k.filter(x => x.k === kid && x.m === S.month).sort((a, b) => b.pedidos - a.pedidos);
+  const totMk = sum(mk, x => x.pedidos);
+  const c = cur;
+  const ms = hist.map(h => h.m), lab = lastLabel(ms.map(mlabel), ms, k.country);
+  $('#content').innerHTML = `${crumbs()}
+  <div class="ident"><div style="flex:1"><div class="big">${esc(k.name)} <span class="mono">${esc(kid)}</span></div>
+    <div class="tags"><span>${flagC(k.country)}</span><span>${esc(k.city)}</span><span>${c.isCP ? 'Centro de producción' : 'Cocina delivery'}</span><span>${k.status === 'ACTIVE' ? 'Activa' : 'Inactiva'}</span>${k.tier ? `<span>Tier ${k.tier}</span>` : ''}</div></div>
+    <div style="text-align:right">${c.estado ? stTag(stK(c), ST[stK(c)].t) : ''}<div class="note">${mlabel(S.month)} ${projNote(k.country, S.month)}</div></div></div>
+  ${strip([
+    ['Platos terminados', fmt(c.platos), c.parcial ? `proyección ${fmt(c.platosEq)} <span class="proy">PROY</span>` : deltaTxt(c.platosEq, prev?.platosEq)],
+    ['Pedidos', fmt(c.pedidos), c.dias ? `${c.dias} días con venta` : ''],
+    ['Personal activo', fmt(c.act), `${deltaTxt(c.act, prev?.act) || 'Avatar'}`],
+    ['Planta autorizada', fmt(c.aut), c.aut_src ? `fuente: ${c.aut_src}` : ''],
+    ['Personal sugerido', c.isCP ? 'n/a' : fmt(c.req), c.isCP ? 'CP sin modelo' : c.sinOperacion ? 'sin operación suficiente' : `${fmt(c.hpReq)} h productivas`],
+    ['Brecha', gapTag(c.gapAct, stK(c)), 'activa − sugerida'],
+    ['Cobertura', c.cob == null ? '—' : stTag(stCob(c.cob), pct(c.cob, 0)), 'activa ÷ autorizada'],
+    ['Productividad', fmt(c.prodMes), `${fmt(c.prodDia, 1)} / día · ${fmt(c.pph, 1)} pl/h`],
+    ['IF', pct(c.ifv, 2), c.if_quejas != null ? `${fmt(c.if_quejas)} quejas` : ''],
+    ['On Time', pct(c.ot, 1), c.ot != null ? `WTS · ${fmt(c.ot_base)} órdenes con dato` : 'sin dato WTS'],
+  ])}
+  <div class="card"><h3>Diagnóstico automático <span class="hint">generado con los datos del periodo</span></h3><div class="diag">${diagnostico(hist.find(h => h.m === S.month), prev, hist.filter(h => h.m <= S.month))}</div></div>
+  <div class="grid g2">
+    <div class="card"><h3>Personal por mes <span class="hint">* mes proyectado</span></h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Sugerida', 1]])}<div class="chart-box sm"><canvas id="kP"></canvas></div></div>
+    <div class="card"><h3>Platos terminados por mes <span class="hint">barra clara = proyección</span></h3><div class="chart-box sm" style="margin-top:22px"><canvas id="kV"></canvas></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h3>Productividad <span class="hint">platos / persona activa / mes</span></h3><div class="chart-box sm"><canvas id="kR"></canvas></div></div>
+    <div class="card"><h3>IF y On Time</h3>${legend([['#156082', 'IF'], ['#0F9ED5', 'On Time (WTS)', 1]])}<div class="chart-box sm"><canvas id="kQ"></canvas></div></div>
+  </div>
+  <div class="grid g2" style="grid-template-columns:minmax(0,4fr) minmax(0,8fr)">
+    <div class="card"><h3>Marcas del mes <span class="hint">participación en pedidos</span></h3><div class="bars-h">${mk.map(x => `<div class="row"><span title="${esc(x.marca)}">${esc(x.marca)}</span><div class="track"><div class="fill" style="width:${x.pedidos / (mk[0]?.pedidos || 1) * 100}%;background:#0B769F"></div></div><b style="text-align:right">${pct(x.pedidos / totMk, 0)}</b></div>`).join('') || '<div class="muted">Sin ventas</div>'}</div></div>
+    <div class="card"><h3>Detalle mensual <button class="ghost" id="dlK">Descargar CSV</button></h3>${table(hist.slice().reverse(), 'tK', [['m', 'Mes', r => `${mlabel(r.m)}${r.parcial ? '<span class="badge p">proyectado</span>' : ''}`], ['aut', 'Aut.'], ['act', 'Activa'], ['req', 'Sug.'], ['gapAct', 'Brecha', r => sgn(r.gapAct)], ['vac', 'Vac.'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['pedidos', 'Pedidos'], ['prodMes', 'Pl/pers.', r => fmt(r.prodMes)], ['ifv', 'IF', r => pct(r.ifv, 2)], ['ot', 'OT', r => pct(r.ot, 1)], ['extras_falta', 'HE falta'], ['estado', 'Estado', r => chip(r.estado)]], false, true)}</div>
+  </div>`;
+  bindCrumbs();
+  $('#dlK').onclick = () => downloadCSV(`cocina_${kid}.csv`, hist, [['m', 'mes'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona'], [r => r.ifv?.toFixed(4), 'if'], [r => r.ot?.toFixed(4), 'on_time_wts'], ['estado', 'estado']]);
+  const ev = hist.map(h => Object.assign({}, h, { autK: h.aut, actK: h.act, reqK: h.req, prod: h.prodMes }));
+  chartPersonal($('#kP'), k.country, ms, ev); chartPlatos($('#kV'), k.country, ms, ev); chartProd($('#kR'), k.country, ms, ev); chartCalidad($('#kQ'), k.country, ms, ev);
+}
+/** Relación brecha ↔ calidad (antes pestaña "Relaciones"). */
+function relaciones(body, c) {
+  const panel = D.rows.filter(r => c === 'ALL' || r.c === c).map(r => calc(r)).filter(r => !r.isCP && r.gapAct != null && r.ifv != null && r.ifv < 0.999 && r.if_ord > 300 && !r.parcial);
+  const corr = (xs, ys) => { const n = xs.length; if (n < 8) return null; const mx = sum(xs, x => x) / n, my = sum(ys, y => y) / n; let sxy = 0, sx = 0, sy = 0; for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sx += (xs[i] - mx) ** 2; sy += (ys[i] - my) ** 2; } return sxy / Math.sqrt(sx * sy); };
+  const r1 = corr(panel.map(r => r.gapAct / r.req), panel.map(r => r.ifv));
+  const pe = panel.filter(r => r.extras_falta != null && r.horas);
+  const r2 = corr(pe.map(r => r.gapAct / r.req), pe.map(r => r.extras_falta / r.horas));
+  const grp = e => panel.filter(r => r.estado === e);
+  const ifG = e => { const g = grp(e); return g.length ? 1 - sum(g, r => r.if_quejas) / sum(g, r => r.if_ord) : null; };
+  const intr = v => v == null ? 'datos insuficientes' : Math.abs(v) < 0.1 ? 'sin asociación apreciable' : Math.abs(v) < 0.3 ? 'asociación débil' : Math.abs(v) < 0.5 ? 'asociación moderada' : 'asociación fuerte';
+  body.innerHTML = `${strip([
+    ['Correlación brecha % ↔ IF', r1 == null ? '—' : fmt(r1, 2), `${intr(r1)} · n=${panel.length} cocina-mes`],
+    ['Correlación brecha % ↔ % HE falta de personal', r2 == null ? '—' : fmt(r2, 2), `${intr(r2)} · n=${pe.length}`],
+    ['IF por estado de planta', `${pct(ifG('deficit'), 2)} / ${pct(ifG('adecuada'), 2)} / ${pct(ifG('exceso'), 2)}`, 'déficit / adecuada / exceso']])}
+    <div class="grid g2" style="margin-top:12px">
+      <div><h3 style="font-size:12px">Brecha (% de la sugerida) vs IF · cada punto = cocina-mes</h3><div class="chart-box"><canvas id="chS1"></canvas></div></div>
+      <div><h3 style="font-size:12px">Brecha vs % de horas extra por falta de personal</h3><div class="chart-box"><canvas id="chS2"></canvas></div></div></div>
+    <div class="note" style="margin-top:8px">Pearson sobre meses completos con más de 300 órdenes; excluye cocinas con IF de 100 % (sin reseñas). Una asociación no prueba causalidad.</div>`;
+  const sc = (el, pts, ylab, yfmt) => mkChart(el, { type: 'scatter', data: { datasets: [{ data: pts, backgroundColor: pts.map(p => p.x < 0 ? 'rgba(192,57,43,.55)' : p.x > 0 ? 'rgba(183,134,11,.55)' : 'rgba(46,139,87,.6)'), pointRadius: 4, pointHoverRadius: 6 }] },
+    options: { interaction: { mode: 'nearest', intersect: true }, plugins: { tooltip: { callbacks: { label: ctx => `${ctx.raw.k} ${mlabel(ctx.raw.m)} · brecha ${fmt(ctx.raw.x, 0)} % · ${ylab} ${yfmt(ctx.raw.y)}` } } },
+      scales: { x: { title: { display: true, text: 'Brecha activa − sugerida (% de la sugerida)' } }, y: { title: { display: true, text: ylab } } } } });
+  sc($('#chS1'), panel.map(r => ({ x: r.gapAct / r.req * 100, y: r.ifv * 100, k: r.k, m: r.m })), 'IF %', v => fmt(v, 2) + ' %');
+  sc($('#chS2'), pe.map(r => ({ x: r.gapAct / r.req * 100, y: r.extras_falta / r.horas * 100, k: r.k, m: r.m })), 'HE falta personal %', v => fmt(v, 2) + ' %');
+}
+
+// ================================================================== v2 · Planeación de planta
+const CSV_COLS = [['c', 'pais'], ['m', 'mes'], ['k', 'kitchen_id'], ['city', 'ciudad'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug'], [r => r.cob?.toFixed(3), 'cobertura'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona_mes'], [r => r.prodDia?.toFixed(2), 'platos_persona_dia'], [r => r.ifv?.toFixed(4), 'if'], [r => r.ot?.toFixed(4), 'on_time_wts'], ['extras_falta', 'horas_extra_falta_personal'], ['estado', 'estado']];
+const subtabs = (cur, items, attr) => `<div class="subtabs">${items.map(([k, t]) => `<a ${attr}="${k}" class="${cur === k ? 'on' : ''}">${t}</a>`).join('')}</div>`;
+const planTabs = () => subtabs(S.planTab, [['planta', 'Planta sugerida por cocina'], ['sim', 'Simulador de escenarios']], 'data-pt');
+const cfgTabs = () => subtabs(S.cfgTab, [['metodologia', 'Metodología'], ['calidad', 'Calidad de datos']], 'data-ct');
+function bindSubtabs() {
+  document.querySelectorAll('[data-pt]').forEach(a => a.onclick = () => { S.planTab = a.dataset.pt; render(); });
+  document.querySelectorAll('[data-ct]').forEach(a => a.onclick = () => { S.cfgTab = a.dataset.ct; render(); });
+}
+function viewPlaneacion() {
+  if (S.planTab === 'sim') { viewSimulador(); bindSubtabs(); return; }
+  const c = S.paisSel || S.country;
+  renderFilters({ month: true, city: true, cc: c });
+  const m = S.month;
+  const sw = `<div class="pais-switch">${['COL', 'MEX', 'PER', 'ALL'].map(k => `<button data-sw="${k}" class="${c === k ? 'on' : ''}"><span class="flag">${FLAGS[k]}</span>${SW_NAMES[k]}</button>`).join('')}</div>`;
+  const rows = rowsFor(c, m, S.city), a = aggregate(rows);
+  const cs = cityStats(c, m, S.city).map(x => { const k = kitchenRows(x.rows).filter(r => r.gapAct != null);
+    const def = -sum(k, r => Math.min(0, r.gapAct)), exc = sum(k, r => Math.max(0, r.gapAct));
+    return { x, def, exc, redis: Math.min(def, exc), contratar: Math.max(0, def - exc), autInsuf: -sum(kitchenRows(x.rows).filter(r => r.gapAut != null), r => Math.min(0, r.gapAut)) }; })
+    .filter(o => o.def || o.exc).sort((p, q) => q.contratar - p.contratar || q.def - p.def);
+  const cols = c === 'ALL' ? [['c', 'País', r => `${FLAGS[r.c]} ${r.c}`], ...TBL_COLS] : TBL_COLS;
+  $('#content').innerHTML = `${planTabs()}
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${sw}${isPartial(c, m) ? `<div class="note">Mes en curso: la sugerida usa platos proyectados a mes completo ${projNote(c, m)}</div>` : ''}</div>
+  ${strip([
+    ['Autorizada · cocinas', fmt(a.autBase), baseDet(a, 'aut')],
+    ['Activa · cocinas', fmt(a.actBase), baseDet(a, 'act')],
+    ['Sugerida', fmt(a.req), `${a.nEval} cocinas evaluadas`],
+    ['Personas por cubrir', `<span class="neg">${fmt(Math.abs(a.defBruto ?? 0))}</span>`, `déficit en ${a.nDef} cocinas`],
+    ['Personas redistribuibles', fmt(a.excBruto), `exceso en ${a.nExc} cocinas`],
+    ['Autorización insuficiente', fmt(a.nAutInsuf), 'cocinas con autorizada < sugerida'],
+  ])}
+  <div class="card"><div class="card-h"><div><h3>Plan por ciudad: redistribuir antes de contratar</h3><div class="q">Redistribuible = mín(déficit, exceso) dentro de la misma ciudad · Contratación neta = déficit que no se cubre con excesos de la ciudad</div></div></div>
+    <div class="tbl-wrap"><table><thead><tr><th class="l">Ciudad</th><th>Déficit (personas)</th><th>Exceso (personas)</th><th>Redistribuible</th><th>Contratación neta</th><th>Falta de autorización</th></tr></thead><tbody>
+    ${cs.map(o => `<tr class="click" data-go="city|${o.x.c}|${esc(o.x.city)}"><td class="l"><b>${FLAGS[o.x.c]} ${esc(o.x.city)}</b></td><td>${o.def ? stTag('def', '−' + fmt(o.def)) : '0'}</td><td>${o.exc ? stTag('exc', '+' + fmt(o.exc)) : '0'}</td><td><b>${fmt(o.redis)}</b></td><td><b>${fmt(o.contratar)}</b></td><td>${fmt(o.autInsuf)}</td></tr>`).join('') || '<tr><td colspan="6" class="l muted">Sin brechas.</td></tr>'}
+    </tbody></table></div></div>
+  <div class="card"><div class="card-h"><div><h3>Planta por cocina</h3><div class="q">Clic en una cocina para ver su ficha · clic en un encabezado para ordenar · faltantes = “—”, nunca cero</div></div><button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPlan', cols)}</div>`;
+  bindSubtabs(); bindGo($('#content')); bindTable('tPlan', render);
+  document.querySelectorAll('[data-sw]').forEach(b => b.onclick = () => { S.paisSel = b.dataset.sw; if (b.dataset.sw !== 'ALL') S.country = b.dataset.sw; S.city = ''; render(); });
+  $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, CSV_COLS);
+}
+
+// ================================================================== v2 · Configuración
+function viewConfig() {
+  if (S.cfgTab === 'calidad') viewCalidad(); else viewMetodologia();
+  bindSubtabs();
+}
+
+// ================================================================== router
+const TITLES = { resumen: 'Resumen ejecutivo', analisis: 'Análisis operativo', planeacion: 'Planeación de planta', config: 'Configuración' };
+function go(view) {
+  S.view = view;
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
-  render();
+  render(); window.scrollTo(0, 0);
 }
 function render() {
   destroyCharts();
-  const mc = S.view === 'pais' ? (S.paisSel || S.country) : S.country;
+  const mc = S.view === 'resumen' ? S.rc : S.view === 'planeacion' && S.planTab === 'planta' ? (S.paisSel || S.country) : S.country;
   if (!S.month || !months(mc).includes(S.month)) S.month = defaultMonth(mc);
-  const pc = S.paisSel || S.country;
-  $('#viewTitle').textContent = S.view === 'pais' ? 'Planta sugerida' : TITLES[S.view];
-  $('#viewSub').textContent = S.view === 'pais' ? `${SW_NAMES[pc]} · ${mlabel(S.month)}${S.city ? ' · ' + S.city : ''} · Modelo: ${modelFor(pc === 'ALL' ? 'MEX' : pc).name}`
-    : S.view === 'resumen' ? `${COUNTRIES[S.country]} · ${mlabel(S.month)}${S.city ? ' · ' + S.city : ''} · Modelo: ${modelFor(S.country).name}` : '';
-  ({ resumen: viewResumen, pais: viewPais, cocina: viewCocina, simulador: viewSimulador, metodologia: viewMetodologia, calidad: viewCalidad })[S.view]();
+  if (S.city && !cities(mc).includes(S.city)) S.city = '';
+  $('#viewTitle').textContent = TITLES[S.view];
+  const sub = {
+    resumen: () => `${S.rc === 'ALL' ? 'Foodology · México, Colombia y Perú' : COUNTRIES[S.rc]}${S.city ? ' · ' + S.city : ''} · ${mlabel(S.month)}`,
+    analisis: () => 'Foodology › País › Ciudad › Cocina',
+    planeacion: () => S.planTab === 'sim' ? 'Escenarios de crecimiento: no modifican datos reales' : `${SW_NAMES[S.paisSel || S.country]} · ${mlabel(S.month)} · ${modelFor((S.paisSel || S.country) === 'ALL' ? 'MEX' : (S.paisSel || S.country)).name}`,
+    config: () => 'Supuestos del modelo y estado de las fuentes',
+  };
+  $('#viewSub').textContent = sub[S.view]();
+  ({ resumen: viewResumen, analisis: viewAnalisis, planeacion: viewPlaneacion, config: viewConfig })[S.view]();
 }
 
 async function loadData() {
@@ -763,10 +994,10 @@ async function loadData() {
 loadData().then(d => {
   D = d; K = Object.fromEntries(d.kitchens.map(k => [k.id, k]));
   calibrate();
-  S.month = defaultMonth(S.country);
+  S.month = defaultMonth('ALL');
   const live = d.meta.origen === 'redshift';
-  $('#sideFoot').innerHTML = `<span style="color:${live ? '#5DD39E' : '#F1C40F'}">●</span> ${live ? 'En vivo · Redshift' : 'Respaldo estático'}<br>Ventas hasta ${d.meta.corte_ventas}<br>Actualizado ${String(d.meta.generado).replace('T', ' ')} UTC<br>Planta activa: Avatar · Autorizada: People`;
+  $('#sideFoot').innerHTML = `<span style="color:${live ? '#5DD39E' : '#F1C40F'}">●</span> ${live ? 'En vivo · Redshift' : 'Respaldo estático'}<br>Ventas hasta ${d.meta.corte_ventas}<br>Actualizado ${String(d.meta.generado).replace('T', ' ')} UTC<br>Planta activa: Avatar · Autorizada: People/Avatar`;
   if (!live) d.quality.unshift({ nivel: 'alta', pais: 'TODOS', msg: `La API no respondió (${d.meta.error_api || 'sin detalle'}); se muestran los datos estáticos del ${d.meta.corte_ventas}.` });
-  document.querySelectorAll('#nav a').forEach(a => a.onclick = () => go(a.dataset.view, a.dataset.country));
+  document.querySelectorAll('#nav a').forEach(a => a.onclick = () => { if (a.dataset.sub) { if (a.dataset.view === 'planeacion') S.planTab = a.dataset.sub; else S.cfgTab = a.dataset.sub; } go(a.dataset.view); });
   render();
 }).catch(e => { $('#content').innerHTML = `<div class="card">No se pudieron cargar los datos: ${esc(e.message)}</div>`; });

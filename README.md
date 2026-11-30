@@ -26,7 +26,12 @@ navegador ── GET /api/data ──► función serverless (Vercel) ──► 
 Tras cambiar variables: **Redeploy**.
 
 ## Módulos
-Resumen general · México · Colombia · Perú (planta, volumen, productividad, relaciones) · Detalle por cocina (con diagnóstico automático) · Simulador · Metodología · Calidad de datos.
+1. **Resumen ejecutivo**: respuesta principal (déficit y exceso brutos), 4 KPI, comparativo por país, mapa de calor de ciudades, top 10 de cocinas críticas y evolución.
+2. **Análisis operativo**: navegación Foodology › País › Ciudad › Cocina (ficha con diagnóstico automático).
+3. **Planeación de planta**: planta sugerida por cocina con plan de redistribución por ciudad, y simulador de escenarios.
+4. **Configuración**: metodología (fórmulas, parámetros, vigencias, umbrales) y calidad de datos (conexiones, fuentes, cobertura, hallazgos).
+
+Detalle del rediseño en `docs/04_rediseno_ux.md`.
 
 ## Publicar en Vercel con GitHub
 1. Crear el repositorio (vacío) en GitHub, por ejemplo `foodology-co/plata-autorizada`.

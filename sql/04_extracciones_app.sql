@@ -11,7 +11,8 @@ WHERE o.order_state = 'Finalized' AND o.order_month >= '2025-10-01' AND o.order_
 GROUP BY 1, 2, 3;
 
 -- data/raw/if.csv
-SELECT country, DATE_TRUNC('month', order_date)::date m, kitchen_id, COUNT(*) ordenes, SUM(is_infull) quejas, MAX(order_date) ultimo
+SELECT country, DATE_TRUNC('month', order_date)::date m, kitchen_id, COUNT(*) ordenes, SUM(is_infull) quejas, MAX(order_date) ultimo,
+       COUNT(provider_waiting_time) ot_base, SUM(is_waiting_time) ot_tarde   -- On Time (WTS): solo Rappi/Uber/DiDi
 FROM fdgy_views.ontime_infull_order
 WHERE order_date >= '2025-10-01' AND order_date < '2026-11-26' AND country IN ('MEX','COL','PER')
 GROUP BY 1, 2, 3;
