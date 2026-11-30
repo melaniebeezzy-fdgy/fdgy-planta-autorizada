@@ -122,6 +122,10 @@ function requerido(platosMes, model, country, month) {
   }
   return roundHalfUp(model.slope * platosMes + model.intercept);
 }
+/** Platos del mes de una fila; si el mes está en curso, proyectados a mes completo (run-rate). */
+const platosMes = r => r.platos == null ? null : (r.parcial ? r.platos / r.dias_trans * r.dias_mes : r.platos);
+let IDX = new Map();   // kitchen|mes -> fila cruda
+const isFuture = (c, m) => D.rows.some(r => (c === 'ALL' || r.c === c) && r.m === m && r.futuro);
 /** Enriquecer una fila (cocina-mes) con métricas calculadas. */
 function calc(r, model) {
   const k = K[r.k] || {};
@@ -129,16 +133,24 @@ function calc(r, model) {
   o.name = k.name; o.type = k.type; o.city = k.city;
   o.isCP = k.tipo === 'CP' || k.type === 'PRODUCTION_CENTER';
   o.isPF = false;   // puntos físicos y Cinnabon quedan fuera del análisis (Maestro de KPIs)
-  o.platosEq = r.platos == null ? null : (r.parcial ? r.platos / r.dias_trans * r.dias_mes : r.platos);
-  // Sin sugerida: CP, cocinas inactivas o sin operación real en el mes (menos de N platos proyectados)
-  o.sinOperacion = !o.isCP && (k.status !== 'ACTIVE' || (o.platosEq ?? 0) < (P3().platos_min_operacion ?? 0));
+  o.platosEq = platosMes(r);
+  // Regla de planeación: la planta de un mes se calcula con los platos del MES ANTERIOR
+  // (oct explica nov, nov explica dic). Si el mes base está en curso, se usa su proyección a mes completo.
+  const base = IDX.get(r.k + '|' + prevMonth(r.m));
+  o.mesBase = prevMonth(r.m);
+  o.platosBase = base ? platosMes(base) : null;
+  o.baseParcial = !!base?.parcial;
+  // Sin sugerida: CP, cocinas inactivas o sin operación real en el mes base (menos de N platos)
+  o.sinOperacion = !o.isCP && (k.status !== 'ACTIVE' || (o.platosBase ?? 0) < (P3().platos_min_operacion ?? 0));
   const mdl = model || modelFor(r.c);
-  o.factorMix = r.platos_pond != null && r.platos ? r.platos_pond / r.platos : null;
-  // platos que usa el modelo de horas: proyectados a mes completo y ponderados por el tiempo estándar de cada marca
-  o.platosModelo = o.platosEq == null ? null : o.platosEq * mixMult(r);
-  o.req = (o.isCP || o.isPF || o.sinOperacion) ? null : requerido(mdl.type === 'horas' ? o.platosModelo : o.platosEq, mdl, r.c, r.m);
+  o.factorMix = base && base.platos_pond != null && base.platos ? base.platos_pond / base.platos : null;
+  // platos que usa el modelo de horas: mes base, proyectado a mes completo y ponderado por el tiempo estándar de cada marca
+  o.platosModelo = o.platosBase == null ? null : o.platosBase * mixMult(base);
+  o.req = (o.isCP || o.isPF || o.sinOperacion) ? null : requerido(mdl.type === 'horas' ? o.platosModelo : o.platosBase, mdl, r.c, r.m);
   o.hpReal = horasProdReales(r);
   o.hpReq = (o.isCP || o.isPF || o.sinOperacion) ? null : horasReq(o.platosModelo, r.c);
+  // horas que pide el modelo para el volumen del PROPIO mes (diagnóstico de eficiencia, no planta)
+  o.hpNec = (o.isCP || o.platosEq == null) ? null : horasReq(o.platosEq * mixMult(r), r.c);
   o.pph = (o.hpReal && r.platos) ? r.platos / o.hpReal : null;
   o.hpPersona = horasProdPersona(r.c, r.m);
   o.act = r.act ?? null; o.aut = r.aut ?? null;
@@ -171,7 +183,7 @@ function aggregate(rows) {
     req: sumN(kit, r => r.req), platos: sumN(kit, r => r.platos), platosEq: sumN(kit, r => r.platosEq),
     pedidos: sumN(kit, r => r.pedidos), vac: sumN(rows, r => r.vac), retiros: sumN(rows, r => r.retiros), retVol: sumN(rows, r => r.ret_vol),
     actPeople: sumN(rows, r => r.act_people),
-    cocinas: kit.filter(r => r.platos).length,
+    cocinas: kit.filter(r => r.platos || (r.futuro && r.platosBase)).length,
     ifOrd: sum(kit, r => r.if_ord), ifQ: sum(kit, r => r.if_quejas),
     extras: sumN(rows, r => r.extras), extrasFalta: sumN(rows, r => r.extras_falta), horas: sumN(rows, r => r.horas),
     nDef: withAll.filter(r => r.estado === 'deficit').length, nOk: withAll.filter(r => r.estado === 'adecuada').length,
@@ -200,6 +212,9 @@ function aggregate(rows) {
   a.ifv = a.ifOrd ? 1 - a.ifQ / a.ifOrd : null;
   a.cob = a.autBase ? (a.actBase ?? 0) / a.autBase : null;   // misma base que la sugerida: cocinas con sugerida
   a.avgPlatos = a.cocinas ? a.platosEq / a.cocinas : null;
+  a.platosBase = sumN(kit, r => r.platosBase);
+  a.futuro = kit.length > 0 && kit.every(r => r.futuro);
+  if (a.futuro) a.platosEq = a.platosBase;   // mes de planeación: el volumen de referencia es el del mes base
   // brecha bruta: la neta compensa déficits con excesos de otras cocinas
   a.defBruto = withAll.length ? sum(withAll, r => Math.min(0, r.gapAct)) : null;
   a.excBruto = withAll.length ? sum(withAll, r => Math.max(0, r.gapAct)) : null;
@@ -214,7 +229,7 @@ function aggregate(rows) {
 function months(country) { return [...new Set(D.rows.filter(r => !country || country === 'ALL' || r.c === country).map(r => r.m))].sort(); }
 function defaultMonth(country) {
   if (country === 'ALL') return Object.keys(COUNTRIES).map(c => defaultMonth(c)).sort()[0];
-  const ms = months(country).filter(m => D.rows.some(r => r.c === country && r.m === m && r.act != null));
+  const ms = months(country).filter(m => D.rows.some(r => r.c === country && r.m === m && r.act != null && !r.futuro));
   return ms.length ? ms[ms.length - 1] : months(country).slice(-1)[0];
 }
 function cities(country) { return [...new Set(D.kitchens.filter(k => country === 'ALL' || k.country === country).map(k => k.city))].sort(); }
@@ -231,7 +246,7 @@ function renderFilters(opts) {
   if (opts.month) {
     if (!months(CC).includes(S.month)) S.month = defaultMonth(CC);
     const ms = months(CC).slice().reverse();
-    h += `<div class="f"><label>Mes</label><select id="fMonth">${ms.map(m => `<option value="${m}" ${S.month === m ? 'selected' : ''}>${mlabel(m)}${isPartial(CC, m) ? ' (parcial)' : ''}</option>`).join('')}</select></div>`;
+    h += `<div class="f"><label>Mes</label><select id="fMonth">${ms.map(m => `<option value="${m}" ${S.month === m ? 'selected' : ''}>${mlabel(m)}${isPartial(CC, m) ? ' (parcial)' : isFuture(CC, m) ? ' (planeación)' : ''}</option>`).join('')}</select></div>`;
   }
   if (opts.city) h += `<div class="f"><label>Ciudad</label><select id="fCity"><option value="">Todas</option>${cities(CC).map(c => `<option ${S.city === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>`;
   if (opts.kitchen) {
@@ -303,6 +318,12 @@ function bindTable(id, rerender) {
 // ------------------------------------------------------------------ vista: cocina
 function diagnostico(cur, prev, hist) {
   const out = [];
+  if (cur?.futuro) {
+    if (cur.req == null) return `<p class="muted">Sin planta sugerida para ${mlabel(cur.m)}: la cocina no tuvo operación suficiente en ${mlabel(cur.mesBase)}.</p>`;
+    const g = cur.gapAct;
+    return `<ul><li>Planeación de <b>${mlabel(cur.m)}</b>: con ${fmt(cur.platosBase)} platos de ${mlabel(cur.mesBase)}${cur.baseParcial ? ' (proyectados a mes completo)' : ''} el modelo sugiere <b>${cur.req} personas</b>.</li>
+      <li>Hoy hay ${fmt(cur.act)} activas y ${fmt(cur.aut)} autorizadas: ${g == null ? 'sin dato de planta activa' : g < 0 ? `<b>faltan ${-g}</b> para ${mlabel(cur.m)}` : g > 0 ? `sobran ${g} frente a la sugerida` : 'la planta activa coincide con la sugerida'}.${cur.gapAut != null && cur.gapAut < 0 ? ` La autorizada está ${-cur.gapAut} por debajo de la sugerida: habría que revisar la autorización.` : ''}</li></ul>`;
+  }
   if (!cur || cur.platos == null) return '<p class="muted">No hay información suficiente para generar un diagnóstico en este periodo.</p>';
   if (prev && prev.platosEq) {
     const g = cur.platosEq / prev.platosEq - 1;
@@ -323,9 +344,9 @@ function diagnostico(cur, prev, hist) {
     else out.push(`La planta activa coincide con la planta sugerida por el modelo (${cur.req}).`);
     if (prev?.gapAct != null && prev.gapAct !== cur.gapAct) out.push(`La brecha frente a la sugerida pasó de ${sgn(prev.gapAct)} a ${sgn(cur.gapAct)}.`);
   } else out.push('No hay planta activa reportada para este mes, por lo que no se evalúa la brecha.');
-  if (cur.hpReal != null && cur.hpReq != null && !cur.parcial) {
-    const d = cur.hpReal / cur.hpReq - 1;
-    if (Math.abs(d) >= 0.05) out.push(`La cocina registró ${fmt(cur.hpReal)} horas productivas frente a ${fmt(cur.hpReq)} que pide el modelo para su volumen (${d > 0 ? '+' : ''}${pct(d, 0)}): ${d > 0 ? 'usa más horas que una cocina de referencia para producir lo mismo' : 'produce su volumen con menos horas que la referencia, posible sobrecarga'}.`);
+  if (cur.hpReal != null && cur.hpNec != null && !cur.parcial) {
+    const d = cur.hpReal / cur.hpNec - 1;
+    if (Math.abs(d) >= 0.05) out.push(`La cocina registró ${fmt(cur.hpReal)} horas productivas frente a ${fmt(cur.hpNec)} que pide el modelo para su volumen (${d > 0 ? '+' : ''}${pct(d, 0)}): ${d > 0 ? 'usa más horas que una cocina de referencia para producir lo mismo' : 'produce su volumen con menos horas que la referencia, posible sobrecarga'}.`);
   }
   if (cur.gapAut != null && cur.gapAut < 0) out.push(`La planta autorizada (${cur.aut}) está por debajo de la sugerida: ajustar solo la contratación no cerraría la brecha; habría que revisar la autorización.`);
   if (cur.vac > 0) out.push(`Hay ${cur.vac} vacante(s) abierta(s) frente a la planta autorizada.`);
@@ -346,6 +367,7 @@ function diagnostico(cur, prev, hist) {
 const SCEN = { conservador: 0.03, base: 0.08, optimista: 0.15 };
 function viewSimulador() {
   renderFilters({ country: true, month: true, city: true });
+  if (isFuture(S.country, S.month)) S.month = prevMonth(S.month);   // el simulador parte de un mes con platos
   const c = S.country, base = S.month, sim = S.sim;
   const model = sim.model ? D.models.models.find(m => m.id === sim.model) : modelFor(c);
   const target = addMonths(base, sim.months);
@@ -371,7 +393,7 @@ function viewSimulador() {
       <div class="f"><label>&nbsp;</label><button class="ghost" id="sReset">Restablecer ajustes por cocina</button></div>
       <div class="f"><label>&nbsp;</label><button id="sDl">Descargar escenario</button></div>
     </div>
-    <div class="note" style="margin-top:8px">Base: ${mlabel(base)}${isPartial(c, base) ? ' (proyectado a mes completo)' : ''} → Proyección: <b>${mlabel(target)}</b>. Escenarios predefinidos: conservador +3 %, base +8 %, optimista +15 % sobre la base. Puedes fijar un crecimiento o una planta activa distinta por cocina en la tabla.</div>
+    <div class="note" style="margin-top:8px">Base: ${mlabel(base)}${isPartial(c, base) ? ' (proyectado a mes completo)' : ''} → Sugerida de <b>${mlabel(target)}</b> (la planta de un mes se calcula con los platos del mes anterior: los platos de ${mlabel(base)} con el crecimiento del escenario). Escenarios predefinidos: conservador +3 %, base +8 %, optimista +15 % sobre la base. Puedes fijar un crecimiento o una planta activa distinta por cocina en la tabla.</div>
   </div>
   <div class="grid g6">
     ${kpi('Platos proyectados', fmt(T(r => r.proj)), `Base ${fmt(T(r => r.platosBase))}`, C.vol)}
@@ -447,12 +469,13 @@ function viewMetodologia() {
         <p>Solo <b>cocinas de delivery</b> y <b>centros de producción</b>. Puntos físicos, Cinnabon y eventos quedan fuera, según el Maestro de KPIs. Los centros de producción muestran su planta pero no tienen sugerida, porque no venden platos.</p>
       </div>
       <div>
-        <h4>¿Cómo se obtiene la planta sugerida? En 5 pasos</h4>
+        <h4>¿Cómo se obtiene la planta sugerida? En 6 pasos</h4>
         <ol class="pasos">
           <li><b>Medimos cuánto trabajo real hace cada cocina.</b> Tomamos las horas que marcó el equipo en Avatar y les quitamos lo que no es producción: ${p.alimentacion_h_turno} h de alimentación y ${p.no_productivo_min_dia} minutos diarios no productivos por turno. Lo que queda son las <i>horas productivas</i>.</li>
           <li><b>Aprendemos de las cocinas que operan bien.</b> Con los últimos ${p.calib_meses} meses vemos cuántas horas productivas necesitan las cocinas con buena calidad (IF por encima de la mediana) y sin presión de horas extra por falta de personal. Así el estándar refleja una cocina sana, no el promedio.</li>
           <li><b>Ponderamos los platos por lo que tarda cada marca.</b> Cada plato se convierte en <i>platos estándar</i> según el tiempo de cocción y empaque de su marca (ver «¿Por qué no todos los platos pesan igual?»).</li>
           <li><b>Calculamos las horas que necesita cada cocina por su volumen.</b> Toda cocina necesita unas horas fijas (jefe, segundo, apertura, cierre) más unas horas por cada plato estándar. Por eso las cocinas grandes son más eficientes por plato que las pequeñas.</li>
+          <li><b>Usamos el mes anterior para planear el siguiente.</b> La planta de un mes se calcula con los platos del mes anterior: octubre explica la planta de noviembre y noviembre la de diciembre. Mientras el mes base no cierra, sus platos se proyectan a mes completo; el mes siguiente aparece en el aplicativo como <i>planeación</i>, con la planta activa y autorizada vigentes hoy.</li>
           <li><b>Convertimos horas en personas.</b> Dividimos esas horas entre lo que aporta una persona al mes según la jornada legal de su país, también sin los 30 minutos no productivos: hoy unas <b>${fmt(hppM, 0)} h en México</b> (48 h/semana) y <b>${fmt(hppC, 0)} h en Colombia</b> (42 h/semana desde julio 2026). Se redondea y ninguna cocina queda con menos de ${p.min_personas} personas. Las cocinas inactivas o con menos de ${fmt(p.platos_min_operacion)} platos en el mes no reciben sugerida (no tienen operación real).</li>
         </ol>
         ${ejH != null ? `<div class="ejemplo"><b>Ejemplo:</b> una cocina de México que hace <b>${fmt(ejP)} platos estándar al mes</b> necesita unas <b>${fmt(ejH)} horas productivas</b>. Cada persona aporta ${fmt(hppM, 0)} h, entonces ${fmt(ejH)} ÷ ${fmt(hppM, 0)} = ${fmt(ejH / hppM, 1)} → <b>planta sugerida de ${requerido(ejP, M3(), 'MEX', m)} personas</b>.</div>` : ''}
@@ -473,7 +496,7 @@ function viewMetodologia() {
         <h4>Cosas a tener en cuenta</h4>
         <ul>
           <li><b>Es una referencia, no una orden.</b> La sugerida se basa en volumen y horas; no ve particularidades como una remodelación, una cocina en apertura o un cambio de menú. Úsala para priorizar conversaciones.</li>
-          <li><b>El mes en curso se proyecta.</b> Si vamos en el día ${D.rows.find(r => r.parcial)?.dias_trans ?? '—'}, los platos se llevan a mes completo para no subestimar la planta.</li>
+          <li><b>El mes en curso se proyecta.</b> Si vamos en el día ${D.rows.find(r => r.parcial)?.dias_trans ?? '—'}, los platos se llevan a mes completo para no subestimar la planta del mes siguiente. Cuando el mes cierra, la sugerida se recalcula con los platos reales.</li>
           <li><b>El modelo se recalibra solo cada mes</b> con datos nuevos; por eso la sugerida de una misma cocina puede moverse un poco entre meses.</li>
           <li><b>Perú tiene pocos datos</b> para calibrar: tómalo con más cautela.</li>
           <li>Los datos faltantes se muestran como “—”, nunca como cero. Los detalles de cada fuente están en <i>Configuración › Calidad de datos</i>.</li>
@@ -501,8 +524,10 @@ function viewMetodologia() {
    % horas extra por falta de personal ≤ mediana)
 4. Horas productivas por persona/mes =
    (jornada legal semanal − ${p.dias_semana} días × ${p.no_productivo_min_dia} min) × 52/12
-5. Sugerida = máx(${p.min_personas}, REDONDEAR(horas necesarias
-   × (1 + ${p.buffer_pct} %) ÷ horas por persona))</div>
+5. Sugerida del mes M = máx(${p.min_personas}, REDONDEAR(horas necesarias
+   con los platos modelo del mes M − 1 × (1 + ${p.buffer_pct} %)
+   ÷ horas por persona del mes M))
+   (mes M − 1 en curso → platos proyectados a mes completo)</div>
   <p class="note">${ej}</p>
   <p class="note"><b>a</b> son las horas fijas de una cocina (jefe, segundo, apertura y cierre); <b>b</b> son las horas que agrega cada plato estándar. Así el modelo refleja las economías de escala: las cocinas grandes producen más platos por hora.</p>
   <p class="note"><b>Por qué el tiempo pondera y no suma horas directas:</b> el tiempo del KDS es tiempo de reloj de la orden, no horas-persona (un cocinero atiende varias órdenes a la vez y parte del trabajo ocurre en la mise en place). Por eso se usa como peso relativo entre marcas y la conversión a horas la sigue dando la calibración con horas reales de Avatar.</p></div>
@@ -535,6 +560,7 @@ function viewMetodologia() {
   ${tiemposCard()}
   <div class="card"><h3>Otras fórmulas</h3><div class="formula">Platos del mes        = Σ unidades principales de pedidos Finalized (order_items)
 Mes en curso         = platos / días transcurridos × días del mes
+Mes de la sugerida   = mes siguiente al de los platos (rezago de un mes)
 Brecha vs sugerida   = activa − sugerida      (negativo = déficit)
 Cobertura de planta  = activa / autorizada   (mismas cocinas: las que tienen sugerida)
 Platos/hora prod.    = platos / horas productivas reales
@@ -550,6 +576,7 @@ Productividad        = Σ platos del mes (proyectados en mes en curso) / Σ plan
     <tr><td class="l">Planta autorizada desde Avatar</td><td class="l">Perú</td><td class="l">2026-04</td><td class="l">Antes de esa fecha no hay histórico de autorizada en Redshift</td></tr>
     <tr><td class="l">Planta autorizada desde People</td><td class="l">México y Colombia</td><td class="l">último corte semanal de cada mes</td><td class="l">Reporte Data Vacantes</td></tr>
     <tr><td class="l">Calibración del modelo</td><td class="l">Todos</td><td class="l">últimos ${p.calib_meses} meses completos</td><td class="l">Se recalcula automáticamente con cada carga de datos</td></tr>
+    <tr><td class="l">Regla de planeación</td><td class="l">Todos</td><td class="l">Siempre</td><td class="l">Sugerida del mes M = platos del mes M − 1 (oct → nov, nov → dic)</td></tr>
     <tr><td class="l">Tiempos estándar por marca</td><td class="l">Todos</td><td class="l">${D.tiempos?.desde || '—'} a ${D.tiempos?.hasta || '—'} (sin incluir)</td><td class="l">Últimos ${TM().meses} meses completos; se actualiza al cambiar de mes</td></tr>
     <tr><td class="l">On Time (WTS)</td><td class="l">Todos</td><td class="l">2026-06 (y nov-25 a ene-26)</td><td class="l">feb–may 2026 sin dato de espera del domiciliario en la fuente</td></tr>
     </tbody></table></div></div>
@@ -576,7 +603,7 @@ Productividad        = Σ platos del mes (proyectados en mes en curso) / Σ plan
 // ------------------------------------------------------------------ vista: calidad
 function viewCalidad() {
   renderFilters({});
-  const ms = months();
+  const ms = months().filter(m => !isFuture('ALL', m));
   const cov = (c, m, f) => { const rs = D.rows.filter(r => r.c === c && r.m === m && K[r.k]?.type === 'KITCHEN' && r.platos); return rs.length ? rs.filter(f).length / rs.length : null; };
   const cell = v => v == null ? '<td class="na">—</td>' : `<td style="background:${v >= 0.95 ? '#E3F2EA' : v >= 0.5 ? '#FBF1D9' : '#F9E5E3'}">${pct(v, 0)}</td>`;
   const dup = (() => { const s = new Set(), d = []; D.rows.forEach(r => { const k = r.c + r.m + r.k; if (s.has(k)) d.push(k); s.add(k); }); return d.length; })();
@@ -650,8 +677,11 @@ function openCountry(c) { S.country = c; S.aCity = ''; S.kitchen = null; go('ana
 function openCity(c, city) { S.country = c; S.aCity = city; S.kitchen = null; go('analisis'); }
 function openKitchen(k) { const kk = K[k]; if (!kk) return; S.country = kk.country; S.aCity = kk.city; S.kitchen = k; go('analisis'); }
 const flagC = c => `${FLAGS[c] || ''} ${COUNTRIES[c] || c}`;
-const projNote = (c, m) => isPartial(c, m) ? `<span class="proy" title="Mes en curso: platos proyectados a mes completo (run-rate)">PROYECTADO</span>` : '';
-const lastLabel = (lab, ms, c) => ms.map((mm, i) => isPartial(c, mm) ? `${lab[i]}*` : lab[i]);
+const projNote = (c, m) => isPartial(c, m) ? `<span class="proy" title="Mes en curso: platos proyectados a mes completo (run-rate)">PROYECTADO</span>`
+  : isFuture(c, m) ? `<span class="proy" title="Mes siguiente: planta sugerida con los platos de ${mlabel(prevMonth(m))}; activa y autorizada = las vigentes hoy">PLANEACIÓN</span>` : '';
+const lastLabel = (lab, ms, c) => ms.map((mm, i) => isPartial(c, mm) ? `${lab[i]}*` : isFuture(c, mm) ? `${lab[i]} plan` : lab[i]);
+/** Texto de platos para un mes futuro (planeación): muestra los platos base del mes anterior. */
+const futPlatos = (c, m, a) => [fmt(a.platosBase), `platos de ${mlabel(prevMonth(m))}${isPartial(c, prevMonth(m)) ? ' (proyectados)' : ''}: base de la sugerida ${projNote(c, m)}`];
 
 /** Agrega por ciudad (clave país|ciudad, nunca mezcla ciudades homónimas de países distintos). */
 function cityStats(c, m, onlyCity = '') {
@@ -663,7 +693,7 @@ function cityStats(c, m, onlyCity = '') {
   return Object.entries(g).map(([key, rs]) => {
     const [cc, city] = key.split('|'); const a = aggregate(rs), p = aggregate(gp[key] || []);
     return { key, c: cc, city, a, p, rows: rs, share: (a.platosEq && platosPais[cc]) ? a.platosEq / platosPais[cc] : null,
-      growth: (a.platosEq && p.platosEq) ? a.platosEq / p.platosEq - 1 : null };
+      growth: (!a.futuro && a.platosEq && p.platosEq) ? a.platosEq / p.platosEq - 1 : null };
   }).filter(x => x.a.platos || x.a.act);
 }
 /** Serie mensual para un alcance; en Foodology (ALL) un mes solo suma autorizada/activa si los 3 países tienen el dato. */
@@ -687,7 +717,7 @@ function chartPersonal(el, c, ms, ev) {
     options: { scales: { x: { grid: { display: false } }, y: { ticks: { precision: 0 } } } } });
 }
 function chartPlatos(el, c, ms, ev) {
-  mkChart(el, { type: 'bar', data: { labels: lastLabel(ms.map(mlabel), ms, c), datasets: [{ label: 'Platos', data: ev.map(x => x.platosEq),
+  mkChart(el, { type: 'bar', data: { labels: lastLabel(ms.map(mlabel), ms, c), datasets: [{ label: 'Platos', data: ev.map(x => x.futuro ? null : x.platosEq),
     backgroundColor: ms.map(mm => isPartial(c, mm) ? 'rgba(122,91,181,.4)' : C.vol), borderRadius: 4, maxBarThickness: 24 }] },
     options: { plugins: { tooltip: { callbacks: { label: ctx => `Platos: ${fmt(ctx.raw)}${isPartial(c, ms[ctx.dataIndex]) ? ' (proyectado)' : ''}` } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } } });
 }
@@ -727,7 +757,7 @@ function viewResumen() {
   const scope = S.city ? S.city : c === 'ALL' ? 'Foodology' : COUNTRIES[c];
   // respuesta principal
   const verdict = a.gapAct == null ? 'Sin datos de planta activa para el periodo.'
-    : `En ${esc(scope)} faltan <b class="hl-def">${fmt(Math.abs(a.defBruto))} personas</b> en ${nDefK} cocinas y sobran <b class="hl-exc">${fmt(a.excBruto)}</b> en ${nExcK}. ${a.gapAct < 0 ? `El déficit neto es de <b>${fmt(Math.abs(a.gapAct))}</b> (${pct(Math.abs(a.gapPct), 0)} de la sugerida).` : `En neto hay <b>${fmt(a.gapAct)}</b> personas por encima de la sugerida, pero el déficit por cocina no se compensa solo: requiere redistribuir.`}`;
+    : `${isFuture(c, m) ? `Para ${mlabel(m)}, con los platos de ${mlabel(prevMonth(m))}, en` : 'En'} ${esc(scope)} faltan <b class="hl-def">${fmt(Math.abs(a.defBruto))} personas</b> en ${nDefK} cocinas y sobran <b class="hl-exc">${fmt(a.excBruto)}</b> en ${nExcK}. ${a.gapAct < 0 ? `El déficit neto es de <b>${fmt(Math.abs(a.gapAct))}</b> (${pct(Math.abs(a.gapPct), 0)} de la sugerida).` : `En neto hay <b>${fmt(a.gapAct)}</b> personas por encima de la sugerida, pero el déficit por cocina no se compensa solo: requiere redistribuir.`}`;
   // comparativo de países (siempre los tres, mismo mes)
   const comp = Object.keys(COUNTRIES).map(cc => ({ cc, a: aggregate(rowsFor(cc, m, '')) })).sort((x, y) => (x.a.gapPct ?? 9) - (y.a.gapPct ?? 9));
   // ciudades
@@ -749,7 +779,7 @@ function viewResumen() {
     ${hero('Personal activo', C.act, fmt(a.actK), `Cocinas con sugerida · Avatar<br>Total Avatar ${fmt(a.act)} (incluye CP y cocinas sin operación)`)}
     ${hero('Personal sugerido (requerido)', C.req, fmt(a.reqK), `Modelo de horas productivas<br>Platos ${partial ? 'proyectados' : 'del mes'} ponderados por tiempo de marca`)}
     ${hero('Brecha de personal', null, a.gapAct == null ? '—' : stTag(stGap(a.gapPct), sgn(a.gapAct)).replace('class="st', 'style="font-size:24px;padding:2px 12px" class="st'), `Déficit <b class="neg">${sgn(a.defBruto)}</b> · Exceso <b>${sgn(a.excBruto)}</b><br>Activa − sugerida, por cocina`)}
-    ${hero('Platos terminados', C.vol, fmt(a.platos), partial ? `Real al ${D.meta.corte_ventas}<br>Proyección del mes: <b>${fmt(a.platosEq)}</b> ${projNote(c, m)}` : `${deltaTxt(a.platosEq, p.platosEq)}<br>${fmt(a.pedidos)} pedidos`)}
+    ${isFuture(c, m) ? hero('Platos base de la planeación', C.vol, ...futPlatos(c, m, a)) : hero('Platos terminados', C.vol, fmt(a.platos), partial ? `Real al ${D.meta.corte_ventas}<br>Proyección del mes: <b>${fmt(a.platosEq)}</b> ${projNote(c, m)}` : `${deltaTxt(a.platosEq, p.platosEq)}<br>${fmt(a.pedidos)} pedidos`)}
   </div>
   ${strip([
     ['Planta autorizada', fmt(a.autBase), `Cocinas con sugerida · total ${fmt(a.aut)}`],
@@ -830,7 +860,7 @@ function anPais() {
   const maxP = Math.max(1, ...cs.map(x => x.a.platosEq || 0));
   $('#content').innerHTML = `${crumbs()}
   ${strip([
-    ['Platos terminados', fmt(a.platos), partial ? `proyección ${fmt(a.platosEq)} <span class="proy">PROY</span>` : deltaTxt(a.platosEq, p.platosEq)],
+    isFuture(c, m) ? ['Platos base', ...futPlatos(c, m, a)] : ['Platos terminados', fmt(a.platos), partial ? `proyección ${fmt(a.platosEq)} <span class="proy">PROY</span>` : deltaTxt(a.platosEq, p.platosEq)],
     ['Pedidos', fmt(a.pedidos), `${fmt(a.platos && a.pedidos ? a.platos / a.pedidos : null, 2)} platos por pedido`],
     ['Cocinas', fmt(a.cocinas), `${a.nEval} evaluadas · ${a.nDef} en déficit`],
     ...stripPersonal(a)])}
@@ -852,6 +882,7 @@ function anCiudad() {
   const rows = rowsFor(c, m, city), a = aggregate(rows), p = aggregate(rowsFor(c, prevMonth(m), city));
   const aPais = aggregate(rowsFor(c, m, ''));
   const kit = kitchenRows(rows).filter(r => r.platos || r.act);
+  if (isFuture(c, m)) kit.forEach(r => { r.platosEq = r.platosBase; });   // planeación: volumen = mes base
   const kv = kit.filter(r => r.platosEq).sort((x, y) => y.platosEq - x.platosEq);
   const tot = sum(kv, r => r.platosEq); let acc = 0;
   const pareto = kv.map(r => { acc += r.platosEq; return { r, sh: r.platosEq / tot, cum: acc / tot }; });
@@ -862,7 +893,7 @@ function anCiudad() {
   const kb = kit.filter(r => r.req != null || r.act != null).sort((x, y) => (x.gapAct ?? 99) - (y.gapAct ?? 99));
   $('#content').innerHTML = `${crumbs()}
   ${strip([
-    ['Platos de la ciudad', fmt(a.platos), partial ? `proyección ${fmt(a.platosEq)} <span class="proy">PROY</span>` : deltaTxt(a.platosEq, p.platosEq)],
+    isFuture(c, m) ? ['Platos base', ...futPlatos(c, m, a)] : ['Platos de la ciudad', fmt(a.platos), partial ? `proyección ${fmt(a.platosEq)} <span class="proy">PROY</span>` : deltaTxt(a.platosEq, p.platosEq)],
     ['Participación en el país', pct(aPais.platosEq ? a.platosEq / aPais.platosEq : null, 1), `de ${fmt(aPais.platosEq)} platos de ${COUNTRIES[c]}`],
     ['Cocinas', fmt(a.cocinas), `${a.nDef} en déficit · ${a.nExc} en exceso`],
     ...stripPersonal(a)])}
@@ -901,11 +932,11 @@ function anCocina() {
     <div class="tags"><span>${flagC(k.country)}</span><span>${esc(k.city)}</span><span>${c.isCP ? 'Centro de producción' : 'Cocina delivery'}</span><span>${k.status === 'ACTIVE' ? 'Activa' : 'Inactiva'}</span>${k.tier ? `<span>Tier ${k.tier}</span>` : ''}</div></div>
     <div style="text-align:right">${c.estado ? stTag(stK(c), ST[stK(c)].t) : ''}<div class="note">${mlabel(S.month)} ${projNote(k.country, S.month)}</div></div></div>
   ${strip([
-    ['Platos terminados', fmt(c.platos), c.parcial ? `proyección ${fmt(c.platosEq)} <span class="proy">PROY</span>` : deltaTxt(c.platosEq, prev?.platosEq)],
+    c.futuro ? ['Platos base', fmt(c.platosBase), `de ${mlabel(c.mesBase)}${c.baseParcial ? ' (proyectados)' : ''}`] : ['Platos terminados', fmt(c.platos), c.parcial ? `proyección ${fmt(c.platosEq)} <span class="proy">PROY</span>` : deltaTxt(c.platosEq, prev?.platosEq)],
     ['Pedidos', fmt(c.pedidos), c.dias ? `${c.dias} días con venta` : ''],
     ['Personal activo', fmt(c.act), `${deltaTxt(c.act, prev?.act) || 'Avatar'}`],
     ['Planta autorizada', fmt(c.aut), c.aut_src ? `fuente: ${c.aut_src}` : ''],
-    ['Personal sugerido', c.isCP ? 'n/a' : fmt(c.req), c.isCP ? 'CP sin modelo' : c.sinOperacion ? 'sin operación suficiente' : `${fmt(c.platosModelo)} platos estándar${c.factorMix != null ? ` (mix ×${fmt(c.factorMix, 2)})` : ''} · ${fmt(c.hpReq)} h`],
+    ['Personal sugerido', c.isCP ? 'n/a' : fmt(c.req), c.isCP ? 'CP sin modelo' : c.sinOperacion ? `sin operación suficiente en ${mlabel(c.mesBase)}` : `con platos de ${mlabel(c.mesBase)}${c.baseParcial ? ' (proy.)' : ''}: ${fmt(c.platosModelo)} estándar${c.factorMix != null ? ` · mix ×${fmt(c.factorMix, 2)}` : ''}`],
     ['Brecha', gapTag(c.gapAct, stK(c)), 'activa − sugerida'],
     ['Cobertura', c.cob == null ? '—' : stTag(stCob(c.cob), pct(c.cob, 0)), 'activa ÷ autorizada'],
     ['Productividad', fmt(c.prodMes), `${fmt(c.prodDia, 1)} / día · ${fmt(c.pph, 1)} pl/h`],
@@ -981,7 +1012,7 @@ function viewPlaneacion() {
     .filter(o => o.def || o.exc).sort((p, q) => q.contratar - p.contratar || q.def - p.def);
   const cols = c === 'ALL' ? [['c', 'País', r => `${FLAGS[r.c]} ${r.c}`], ...TBL_COLS] : TBL_COLS;
   $('#content').innerHTML = `${planTabs()}
-  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${sw}${isPartial(c, m) ? `<div class="note">Mes en curso: la sugerida usa platos proyectados a mes completo ${projNote(c, m)}</div>` : ''}</div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${sw}<div class="note" style="font-size:12px">Sugerida de <b>${mlabel(m)}</b> calculada con los platos de <b>${mlabel(prevMonth(m))}</b>${isPartial(c, prevMonth(m)) ? ` (proyectados a mes completo con datos al ${D.meta.corte_ventas})` : ''}.${isFuture(c, m) ? ' Activa y autorizada: las vigentes hoy.' : ''} ${projNote(c, m)}</div></div>
   ${strip([
     ['Autorizada · cocinas', fmt(a.autBase), baseDet(a, 'aut')],
     ['Activa · cocinas', fmt(a.actBase), baseDet(a, 'act')],
@@ -1031,6 +1062,8 @@ function viewConfig() {
 // ================================================================== router
 const TITLES = { resumen: 'Resumen ejecutivo', analisis: 'Análisis operativo', planeacion: 'Planeación de planta', config: 'Configuración' };
 function go(view) {
+  // Planeación abre en el mes siguiente (planta sugerida con los platos del mes en curso)
+  if (view === 'planeacion' && S.view !== 'planeacion') { const ms = months(S.paisSel || S.country); S.month = ms[ms.length - 1]; }
   S.view = view;
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.view === view));
   render(); window.scrollTo(0, 0);
@@ -1066,6 +1099,7 @@ async function loadData() {
 }
 loadData().then(d => {
   D = d; K = Object.fromEntries(d.kitchens.map(k => [k.id, k]));
+  IDX = new Map(d.rows.map(r => [r.k + '|' + r.m, r]));
   calibrate();
   S.month = defaultMonth('ALL');
   const live = d.meta.origen === 'redshift';

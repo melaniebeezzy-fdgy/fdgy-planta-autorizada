@@ -64,3 +64,12 @@ El tiempo del KDS es tiempo de reloj de la orden, no horas-persona: un cocinero 
 | Perú | 0,84 | 0,78 |
 
 En Colombia y Perú los platos estándar explican un poco peor las horas reales. La causa probable son las marcas Turbo: registran ~2,5 min por plato frente a ~5–7 de las marcas regulares, pero parte de su trabajo ocurre antes, en la preparación previa, que el KDS no mide. El parámetro «Peso del tiempo por marca» (Configuración) permite mezclar platos simples y estándar.
+
+## Regla de planeación: el mes anterior explica el siguiente (nov-2026)
+
+La planta sugerida del mes M se calcula con los platos del mes M − 1. Octubre explica la planta de noviembre y noviembre la de diciembre.
+- Si el mes M − 1 está en curso, sus platos se proyectan a mes completo (run-rate). Cuando el mes cierra, la sugerida se recalcula con los platos reales.
+- El aplicativo agrega el mes siguiente al último con ventas como mes de **planeación**. Ese mes no tiene ventas, horas ni calidad. Su activa, autorizada y vacantes son las vigentes hoy, copiadas del mes en curso.
+- Planeación de planta abre directamente en ese mes.
+- La calibración (a, b) no cambia: sigue midiendo cuántas horas necesita un volumen en el mismo mes. El rezago solo aplica al calcular la planta.
+- El diagnóstico de eficiencia de una cocina compara sus horas reales con las horas que pide el modelo para el volumen del mismo mes.
