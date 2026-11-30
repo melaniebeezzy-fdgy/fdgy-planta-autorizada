@@ -198,3 +198,7 @@ details.more[open] summary{margin-bottom:10px}
 .strip.s5{grid-auto-flow:row;grid-template-columns:repeat(5,minmax(0,1fr))}
 .strip.s5>div:nth-child(5n+1){border-left:none}
 .strip.s5>div:nth-child(n+6){border-top:1px solid var(--line)}
+
+th.sortable:hover{color:var(--navy2);background:#EEF3F8}
+th.sortable.asc::after{content:' ▲';font-size:8px;color:var(--blue)}
+th.sortable.desc::after{content:' ▼';font-size:8px;color:var(--blue)}

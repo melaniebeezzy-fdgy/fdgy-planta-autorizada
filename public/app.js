@@ -1059,6 +1059,38 @@ function render() {
   ({ resumen: viewResumen, analisis: viewAnalisis, planeacion: viewPlaneacion, config: viewConfig })[S.view]();
 }
 
+// ================================================================== Ordenar cualquier tabla al hacer clic en el título de la columna
+const sortNum = t => {
+  const m = String(t).replace(/\u2212/g, '-').replace(/\s/g, ' ').match(/[-+]?\d[\d.]*(?:,\d+)?/);
+  if (!m) return null;
+  const v = parseFloat(m[0].replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+  return isNaN(v) ? null : v;
+};
+const cellKey = td => { const inp = td.querySelector('input,select'); const t = inp ? inp.value : td.textContent.trim(); return /^(—|-|n\/a)?$/i.test(t) ? { e: true } : { t, n: sortNum(t) }; };
+function enhanceTable(tb) {
+  if (tb.dataset.sortable || tb.closest('.no-sort')) return;
+  const th = tb.tHead; if (!th || th.rows.length !== 1 || !tb.tBodies.length) return;
+  const ths = [...th.rows[0].cells]; if (ths.some(c => c.colSpan > 1)) return;
+  tb.dataset.sortable = '1';
+  ths.forEach((h, i) => {
+    h.classList.add('sortable'); h.title = 'Clic para ordenar';
+    h.addEventListener('click', () => {
+      const dir = h.classList.contains('asc') ? -1 : 1;
+      ths.forEach(x => x.classList.remove('asc', 'desc')); h.classList.add(dir === 1 ? 'asc' : 'desc');
+      const body = tb.tBodies[0];
+      const rows = [...body.rows].filter(r => r.cells.length === ths.length && ![...r.cells].some(c => c.colSpan > 1));
+      const keys = new Map(rows.map(r => [r, cellKey(r.cells[i])]));
+      const nonEmpty = rows.filter(r => !keys.get(r).e), empty = rows.filter(r => keys.get(r).e);
+      const numeric = nonEmpty.length > 0 && nonEmpty.every(r => keys.get(r).n != null);
+      nonEmpty.sort((a, b) => { const x = keys.get(a), y = keys.get(b); return dir * (numeric ? x.n - y.n : x.t.localeCompare(y.t, 'es', { numeric: true })); });
+      [...nonEmpty, ...empty].forEach(r => body.appendChild(r));
+    });
+  });
+}
+let _enh = 0;
+const enhanceAll = () => { _enh = 0; document.querySelectorAll('#content table').forEach(enhanceTable); };
+new MutationObserver(() => { if (!_enh) _enh = requestAnimationFrame(enhanceAll); }).observe(document.getElementById('content'), { childList: true, subtree: true });
+
 async function loadData() {
   // 1) API en vivo (Redshift: ventas, IF, horas, Avatar; + autorizada de People); 2) respaldo estático si la API falla o no está configurada
   try {
