@@ -873,11 +873,9 @@ function anPais() {
       <td>${x.a.cocinas}</td><td>${fmt(x.a.autBase)}</td><td>${fmt(x.a.actK)}</td><td>${fmt(x.a.reqK)}</td><td>${x.a.gapAct == null ? '—' : stTag(stGap(x.a.gapPct), sgn(x.a.gapAct))}</td>
       <td>${x.a.cob == null ? '—' : stTag(stCob(x.a.cob), pct(x.a.cob, 0))}</td><td>${x.growth == null ? '—' : sgn(x.growth * 100, 1) + ' %'}</td><td>${fmt(x.a.prod)}</td><td>${pct(x.a.ifv, 2)}</td><td>${pct(x.a.ot, 1)}</td></tr>`).join('')}
     </tbody></table></div></div>
-  ${evoCards('ap')}
-  <details class="more"><summary>Relación entre brecha de planta y calidad (IF, horas extra)</summary><div id="relBody"></div></details>`;
+  ${evoCards('ap')}`;
   bindCrumbs(); bindGo($('#content'));
   drawEvo('ap', c, '');
-  const det = $('details.more'); det.ontoggle = () => { if (det.open && !$('#relBody').innerHTML) relaciones($('#relBody'), c); };
 }
 function anCiudad() {
   const c = S.country, m = S.month, city = S.aCity, partial = isPartial(c, m);
@@ -967,31 +965,6 @@ function anCocina() {
   const ev = hist.map(h => Object.assign({}, h, { autK: h.aut, actK: h.act, reqK: h.req, prod: h.prodMes }));
   chartPersonal($('#kP'), k.country, ms, ev); chartPlatos($('#kV'), k.country, ms, ev); chartProd($('#kR'), k.country, ms, ev); chartCalidad($('#kQ'), k.country, ms, ev);
 }
-/** Relación brecha ↔ calidad (antes pestaña "Relaciones"). */
-function relaciones(body, c) {
-  const panel = D.rows.filter(r => c === 'ALL' || r.c === c).map(r => calc(r)).filter(r => !r.isCP && r.gapAct != null && r.ifv != null && r.ifv < 0.999 && r.if_ord > 300 && !r.parcial);
-  const corr = (xs, ys) => { const n = xs.length; if (n < 8) return null; const mx = sum(xs, x => x) / n, my = sum(ys, y => y) / n; let sxy = 0, sx = 0, sy = 0; for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sx += (xs[i] - mx) ** 2; sy += (ys[i] - my) ** 2; } return sxy / Math.sqrt(sx * sy); };
-  const r1 = corr(panel.map(r => r.gapAct / r.req), panel.map(r => r.ifv));
-  const pe = panel.filter(r => r.extras_falta != null && r.horas);
-  const r2 = corr(pe.map(r => r.gapAct / r.req), pe.map(r => r.extras_falta / r.horas));
-  const grp = e => panel.filter(r => r.estado === e);
-  const ifG = e => { const g = grp(e); return g.length ? 1 - sum(g, r => r.if_quejas) / sum(g, r => r.if_ord) : null; };
-  const intr = v => v == null ? 'datos insuficientes' : Math.abs(v) < 0.1 ? 'sin asociación apreciable' : Math.abs(v) < 0.3 ? 'asociación débil' : Math.abs(v) < 0.5 ? 'asociación moderada' : 'asociación fuerte';
-  body.innerHTML = `${strip([
-    ['Correlación brecha % ↔ IF', r1 == null ? '—' : fmt(r1, 2), `${intr(r1)} · n=${panel.length} cocina-mes`],
-    ['Correlación brecha % ↔ % HE falta de personal', r2 == null ? '—' : fmt(r2, 2), `${intr(r2)} · n=${pe.length}`],
-    ['IF por estado de planta', `${pct(ifG('deficit'), 2)} / ${pct(ifG('adecuada'), 2)} / ${pct(ifG('exceso'), 2)}`, 'déficit / adecuada / exceso']])}
-    <div class="grid g2" style="margin-top:12px">
-      <div><h3 style="font-size:12px">Brecha (% de la sugerida) vs IF · cada punto = cocina-mes</h3><div class="chart-box"><canvas id="chS1"></canvas></div></div>
-      <div><h3 style="font-size:12px">Brecha vs % de horas extra por falta de personal</h3><div class="chart-box"><canvas id="chS2"></canvas></div></div></div>
-    <div class="note" style="margin-top:8px">Pearson sobre meses completos con más de 300 órdenes; excluye cocinas con IF de 100 % (sin reseñas). Una asociación no prueba causalidad.</div>`;
-  const sc = (el, pts, ylab, yfmt) => mkChart(el, { type: 'scatter', data: { datasets: [{ data: pts, backgroundColor: pts.map(p => p.x < 0 ? 'rgba(192,57,43,.55)' : p.x > 0 ? 'rgba(183,134,11,.55)' : 'rgba(46,139,87,.6)'), pointRadius: 4, pointHoverRadius: 6 }] },
-    options: { interaction: { mode: 'nearest', intersect: true }, plugins: { tooltip: { callbacks: { label: ctx => `${ctx.raw.k} ${mlabel(ctx.raw.m)} · brecha ${fmt(ctx.raw.x, 0)} % · ${ylab} ${yfmt(ctx.raw.y)}` } } },
-      scales: { x: { title: { display: true, text: 'Brecha activa − sugerida (% de la sugerida)' } }, y: { title: { display: true, text: ylab } } } } });
-  sc($('#chS1'), panel.map(r => ({ x: r.gapAct / r.req * 100, y: r.ifv * 100, k: r.k, m: r.m })), 'IF %', v => fmt(v, 2) + ' %');
-  sc($('#chS2'), pe.map(r => ({ x: r.gapAct / r.req * 100, y: r.extras_falta / r.horas * 100, k: r.k, m: r.m })), 'HE falta personal %', v => fmt(v, 2) + ' %');
-}
-
 // ================================================================== v2 · Planeación de planta
 const CSV_COLS = [['c', 'pais'], ['m', 'mes'], ['k', 'kitchen_id'], ['city', 'ciudad'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug'], [r => r.cob?.toFixed(3), 'cobertura'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], [r => r.factorMix?.toFixed(3), 'factor_complejidad'], [r => r.platosModelo?.toFixed(0), 'platos_modelo'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona_mes'], [r => r.prodDia?.toFixed(2), 'platos_persona_dia'], [r => r.ifv?.toFixed(4), 'if'], [r => r.ot?.toFixed(4), 'on_time_wts'], ['extras_falta', 'horas_extra_falta_personal'], ['estado', 'estado']];
 const subtabs = (cur, items, attr) => `<div class="subtabs">${items.map(([k, t]) => `<a ${attr}="${k}" class="${cur === k ? 'on' : ''}">${t}</a>`).join('')}</div>`;
