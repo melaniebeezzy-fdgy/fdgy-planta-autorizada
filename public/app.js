@@ -773,8 +773,7 @@ function viewResumen() {
     .sort((x, y) => dir * (x[S.topKey] - y[S.topKey]) || (x.gapAct - y.gapAct)).slice(0, 10);
 
   $('#content').innerHTML = `
-  <div class="answer"><div><div class="q">¿Tenemos la planta adecuada para el volumen que procesamos?</div><div class="a">${verdict}</div></div>
-    <div class="meta">${mlabel(m)}${partial ? ` · datos al ${D.meta.corte_ventas}` : ''}<br>${nDefK + nExcK + a.nOk} cocinas evaluadas</div></div>
+  <div class="answer"><div><div class="q">¿Tenemos la planta adecuada para el volumen que procesamos?</div><div class="a">${verdict}</div></div></div>
   <div class="hero-row">
     ${hero('Personal activo', C.act, fmt(a.actK), `Cocinas con sugerida · Avatar<br>Total Avatar ${fmt(a.act)} (incluye CP y cocinas sin operación)`)}
     ${hero('Personal sugerido (requerido)', C.req, fmt(a.reqK), `Modelo de horas productivas<br>Platos ${partial ? 'proyectados' : 'del mes'} ponderados por tiempo de marca`)}
