@@ -300,7 +300,7 @@ const TBL_COLS = [
   ['k', 'Cocina', r => `<b>${esc(r.k)}</b>`], ['city', 'Ciudad'],
   ['aut', 'Autorizada'], ['act', 'Activa'], ['req', 'Sugerida'],
   ['gapAct', 'Act − Sug', r => `<span class="${r.gapAct < 0 ? 'neg' : r.gapAct > 0 ? '' : 'pos'}">${sgn(r.gapAct)}</span>`],
-  ['gapAut', 'Aut − Sug', r => sgn(r.gapAut)], ['cob', 'Cobertura', r => pct(r.cob, 0)], ['util', 'Utilización', r => pct(r.util, 0)],
+  ['gapAut', 'Aut − Sug', r => sgn(r.gapAut)], ['cob', 'Cobertura', r => pct(r.cob, 0)],
   ['vac', 'Vacantes'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['pedidos', 'Pedidos'],
   ['prodMes', 'Platos/pers.', r => fmt(r.prodMes)], 
   ['extras_falta', 'HE falta pers.'], ['estado', 'Estado', r => chip(r.estado)],
@@ -917,6 +917,10 @@ function anCocina() {
       </tbody></table></div>
       <div class="note" style="margin-top:6px">Mix del mes: <b>${c.factorMix != null ? '×' + fmt(c.factorMix, 2) : '—'}</b> (platos estándar ÷ platos). Mayor a 1: la cocina vende marcas más lentas que el promedio del país.</div></div>
   </div>
+  ${(() => { const eq = equipos(c); if (!eq) return ''; return `<div class="card"><h3>Equipos de la cocina <span class="hint">personas por cargo (Avatar) y platos por marca · la planta sugerida se calcula para la cocina completa</span></h3>
+    <div class="tbl-wrap"><table><thead><tr><th class="l">Equipo</th><th class="l">Marcas</th><th>Personas activas</th><th>Platos</th><th>Platos / persona</th></tr></thead><tbody>
+    ${eq.map(e => `<tr><td class="l"><b>${esc(e.label)}</b></td><td class="l" style="white-space:normal;max-width:420px">${esc(e.marcas)}</td><td>${fmt(e.act)}</td><td>${fmt(e.platos)}</td><td>${fmt(e.prod)}</td></tr>`).join('')}
+    </tbody></table></div></div>`; })()}
   <div class="card"><h3>Detalle mensual <button class="ghost" id="dlK">Descargar CSV</button></h3>${table(hist.slice().reverse(), 'tK', [['m', 'Mes', r => `${mlabel(r.m)}${r.parcial ? '<span class="badge p">proyectado</span>' : ''}`], ['aut', 'Aut.'], ['act', 'Activa'], ['req', 'Sug.'], ['gapAct', 'Brecha', r => sgn(r.gapAct)], ['vac', 'Vac.'], ['retiros', 'Retiros'], ['platos', 'Platos'], ['pedidos', 'Pedidos'], ['prodMes', 'Pl/pers.', r => fmt(r.prodMes)], ['extras_falta', 'HE falta'], ['estado', 'Estado', r => chip(r.estado)]], false, true)}</div>`;
   bindCrumbs();
   $('#dlK').onclick = () => downloadCSV(`cocina_${kid}.csv`, hist, [['m', 'mes'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona'], [r => r.ifv?.toFixed(4), 'if'], [r => r.ot?.toFixed(4), 'on_time_wts'], ['estado', 'estado']]);
@@ -931,6 +935,43 @@ const cfgTabs = () => subtabs(S.cfgTab, [['metodologia', 'Metodología'], ['cali
 function bindSubtabs() {
   document.querySelectorAll('[data-pt]').forEach(a => a.onclick = () => { S.planTab = a.dataset.pt; render(); });
   document.querySelectorAll('[data-ct]').forEach(a => a.onclick = () => { S.cfgTab = a.dataset.ct; render(); });
+}
+// ------------------------------------------------------------------ cocinas con dos equipos (San Isidro: cocina + sushi)
+/** Reparto de una cocina en equipos: personas por cargo (Avatar) y platos por marca. Sin planta sugerida por equipo:
+ *  las horas de los turnos no se pueden separar, así que la sugerida se calcula para la cocina completa. */
+function equipos(r) {
+  const sp = D.splits?.[r.k]; if (!sp) return null;
+  const sh = x => (x && x.platos && x.sp?.platos != null) ? x.sp.platos / x.platos : null;
+  const s = r.futuro ? sh(IDX.get(r.k + '|' + prevMonth(r.m))) : sh(r);
+  const actS = r.sp?.act ?? null, actC = r.act != null && actS != null ? r.act - actS : null;
+  const mk = (id, label, act, f, marcas) => {
+    const platos = r.platos != null && s != null ? r.platos * f : null, eq = r.platosEq != null && s != null && !r.futuro ? r.platosEq * f : null;
+    return { id, label, act, platos, prod: eq != null && act ? eq / act : null, marcas };
+  };
+  return [mk('cocina', sp.cocina.label, actC, 1 - (s ?? 0), 'Todas las demás marcas'), mk('sushi', sp.sushi.label, actS, s ?? 0, sp.sushi.marcas.map(m => m.replace(/\b\w/g, c => c.toUpperCase())).join(' · '))];
+}
+S.expand = new Set();
+/** Inserta, bajo cada cocina con dos equipos de la tabla de planeación, sus dos filas desplegables. */
+function splitRows(tableId, cols) {
+  const tb = document.querySelector(`#${tableId} tbody`); if (!tb) return;
+  const na = '<span class="na">—</span>';
+  [...tb.rows].forEach(tr => {
+    const kid = tr.dataset.k; if (!D.splits?.[kid]) return;
+    const r = calc(IDX.get(kid + '|' + S.month)); const eq = equipos(r); if (!eq) return;
+    const open = S.expand.has(kid), first = tr.cells[0];
+    first.innerHTML = `<span class="tg" data-tg="${esc(kid)}" role="button" tabindex="0">${open ? '▾' : '▸'}</span> ${first.innerHTML}`;
+    tr.classList.add('has-sub');
+    const html = eq.map(e => `<tr class="sub" data-sub="${esc(kid)}" style="${open ? '' : 'display:none'}">${cols.map((c, i) => {
+      const k = c[0]; let v = na;
+      if (i === 0) return `<td class="l sub-name" title="${esc(e.marcas)}">${esc(e.label)}</td>`;
+      if (k === 'city') v = esc(r.city); else if (k === 'act') v = fmt(e.act); else if (k === 'platos') v = e.platos == null ? na : fmt(e.platos); else if (k === 'prodMes') v = e.prod == null ? na : fmt(e.prod);
+      return `<td class="${['k', 'city', 'estado'].includes(k) ? 'l' : ''}">${v}</td>`; }).join('')}</tr>`).join('');
+    tr.insertAdjacentHTML('afterend', html);
+  });
+  tb.querySelectorAll('[data-tg]').forEach(b => b.onclick = e => {
+    e.stopPropagation(); const k = b.dataset.tg, open = !S.expand.has(k); open ? S.expand.add(k) : S.expand.delete(k);
+    b.textContent = open ? '▾' : '▸'; tb.querySelectorAll(`tr[data-sub="${CSS.escape(k)}"]`).forEach(x => x.style.display = open ? '' : 'none');
+  });
 }
 /** Fila de totales al inicio de la tabla de planta (suma de lo que se ve en la tabla). */
 function totalRow(rows, cols, a) {
@@ -962,8 +1003,8 @@ function viewPlaneacion() {
     ['Personas redistribuibles', fmt(a.excBruto), `exceso en ${a.nExc} cocinas`],
     ['Autorización insuficiente', fmt(a.nAutInsuf), 'cocinas con autorizada < sugerida'],
   ])}
-  <div class="card"><div class="card-h"><div><h3>Planta por cocina</h3><div class="q">Clic en una cocina para ver su ficha · clic en un encabezado para ordenar · faltantes = “—”, nunca cero</div></div><button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPlan', cols).replace('</thead>', totalRow(rows, cols, a) + '</thead>')}</div>`;
-  bindSubtabs(); bindGo($('#content')); bindTable('tPlan', render);
+  <div class="card"><div class="card-h"><div><h3>Planta por cocina</h3><div class="q">Clic en un encabezado para ordenar · faltantes = “—”, nunca cero</div></div><button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPlan', cols, false).replace('</thead>', totalRow(rows, cols, a) + '</thead>')}</div>`;
+  bindSubtabs(); bindGo($('#content')); bindTable('tPlan', render); splitRows('tPlan', cols);
   $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, CSV_COLS);
 }
 

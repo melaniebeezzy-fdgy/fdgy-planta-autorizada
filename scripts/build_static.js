@@ -30,7 +30,7 @@ for (const l of mk.values()) {
 }
 const raw = { kitchens: csv('kitchens.csv'), volumen: csv('volumen.csv'), if: csv('if.csv'), turnos: csv('turnos.csv'), canal: csv('canal.csv'),
   marca_c: [...mc.values()], marca_k, autorizada: csv('autorizada_avatar_col_per.csv'),
-  activos: csv('avatar_activos.csv'), retiros: csv('avatar_retiros.csv'),
+  activos: csv('avatar_activos.csv'), activos_split: csv('avatar_activos_split.csv'), retiros: csv('avatar_retiros.csv'),
   platos_marca: csv('platos_marca.csv'), tiempos_marca: csv('tiempos_marca.csv') };
 const people = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/people.json'), 'utf8'));
 const models = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/capacity_models.json'), 'utf8'));
