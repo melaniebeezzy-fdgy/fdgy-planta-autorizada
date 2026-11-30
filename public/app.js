@@ -83,6 +83,13 @@ const mixFactor = r => (r.platos_pond != null && r.platos) ? r.platos_pond / r.p
 const mixMult = r => 1 - PESO() + PESO() * mixFactor(r);
 const horasProdReales = r => (r.horas != null && r.turnos) ? r.horas - r.turnos * noProdTurno() : null;
 /** Calibra por país: horas_productivas = a + b × platos, con OLS sobre cocina-mes de buen desempeño. */
+/** Carga fija (horas/mes) de una cocina según su horario de operación: horas abiertas/semana × días del mes ÷ 7 × personas mínimas en piso. */
+const diasDelMes = m => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
+function aHorario(kid, month, equipo) {
+  const h = D.horarios?.[kid]; if (!h || !month) return null;
+  const hs = equipo ? h.equipos[equipo] : h.horas_sem; if (hs == null) return null;
+  return hs * diasDelMes(month) / 7 * (P3().carga_fija?.personas_min_piso ?? 1);
+}
 function calibrate() {
   const p = P3(), out = {};
   const ols = (pts) => { const n = pts.length, mx = pts.reduce((s, o) => s + o.x, 0) / n, my = pts.reduce((s, o) => s + o.y, 0) / n;
@@ -100,6 +107,18 @@ function calibrate() {
     if (sample.length < 15) { sample = base; criterio = 'todas (benchmark con pocos datos)'; }
     const n = sample.length;
     if (n < 5) { out[c] = null; continue; }
+    // País con horario de operación en todas sus cocinas de la muestra: carga fija por horario y pendiente robusta
+    if (sample.every(o => D.horarios?.[o.k])) {
+      const pts = sample.map(o => ({ ...o, a: aHorario(o.k, o.m) })), ratios = pts.map(o => (o.y - o.a) / o.x).sort((x, y) => x - y);
+      const bMed = ratios.length % 2 ? ratios[(ratios.length - 1) / 2] : (ratios[ratios.length / 2 - 1] + ratios[ratios.length / 2]) / 2;
+      const bLS = pts.reduce((s, o) => s + o.x * (o.y - o.a), 0) / pts.reduce((s, o) => s + o.x * o.x, 0);
+      const my2 = pts.reduce((s, o) => s + o.y, 0) / n, sse = pts.reduce((s, o) => s + (o.y - o.a - bMed * o.x) ** 2, 0), sst = pts.reduce((s, o) => s + (o.y - my2) ** 2, 0);
+      const fit = (key) => { const q = pts.map(o => ({ ...o, xx: key === 'x0' ? o.x0 : o.x1 })).map(o => (o.y - o.a) / o.xx).sort((x, y) => x - y); const bm = q.length % 2 ? q[(q.length - 1) / 2] : (q[q.length / 2 - 1] + q[q.length / 2]) / 2;
+        const e = pts.reduce((s, o) => s + (o.y - o.a - bm * (key === 'x0' ? o.x0 : o.x1)) ** 2, 0); return 1 - e / sst; };
+      out[c] = { modo: 'horario', a: pts.reduce((s, o) => s + o.a, 0) / n, b: bMed, bLS, n, nTotal: base.length, r2: 1 - sse / sst, r2Simple: fit('x0'), r2Pond: fit('x1'), meses: ms, criterio, mIf, mEf,
+        pph: pts.reduce((s, o) => s + o.x, 0) / pts.reduce((s, o) => s + o.y, 0) };
+      continue;
+    }
     const mx = sample.reduce((s, o) => s + o.x, 0) / n, my = sample.reduce((s, o) => s + o.y, 0) / n;
     let sxy = 0, sxx = 0, syy = 0; for (const o of sample) { sxy += (o.x - mx) * (o.y - my); sxx += (o.x - mx) ** 2; syy += (o.y - my) ** 2; }
     const b = sxy / sxx, a = my - b * mx;
@@ -109,14 +128,15 @@ function calibrate() {
   }
   D.calib = out;
 }
-function horasReq(platosMes, country) {
+function horasReq(platosMes, country, kid, month, equipo) {
   const cal = D.calib?.[country]; if (platosMes == null || !cal) return null;
-  return Math.max(0, cal.a + cal.b * platosMes);
+  const a = cal.modo === 'horario' ? (aHorario(kid, month, equipo) ?? cal.a) : cal.a;
+  return Math.max(0, a + cal.b * platosMes);
 }
-function requerido(platosMes, model, country, month) {
+function requerido(platosMes, model, country, month, kid) {
   if (platosMes == null || !model) return null;
   if (model.type === 'horas') {
-    const hr = horasReq(platosMes, country); if (hr == null) return null;
+    const hr = horasReq(platosMes, country, kid, month); if (hr == null) return null;
     const p = model.params;
     return Math.max(p.min_personas, roundHalfUp(hr * (1 + p.buffer_pct / 100) / horasProdPersona(country, month)));
   }
@@ -146,11 +166,11 @@ function calc(r, model) {
   o.factorMix = base && base.platos_pond != null && base.platos ? base.platos_pond / base.platos : null;
   // platos que usa el modelo de horas: mes base, proyectado a mes completo y ponderado por el tiempo estándar de cada marca
   o.platosModelo = o.platosBase == null ? null : o.platosBase * mixMult(base);
-  o.req = (o.isCP || o.isPF || o.sinOperacion) ? null : requerido(mdl.type === 'horas' ? o.platosModelo : o.platosBase, mdl, r.c, r.m);
+  o.req = (o.isCP || o.isPF || o.sinOperacion) ? null : requerido(mdl.type === 'horas' ? o.platosModelo : o.platosBase, mdl, r.c, r.m, r.k);
   o.hpReal = horasProdReales(r);
-  o.hpReq = (o.isCP || o.isPF || o.sinOperacion) ? null : horasReq(o.platosModelo, r.c);
+  o.hpReq = (o.isCP || o.isPF || o.sinOperacion) ? null : horasReq(o.platosModelo, r.c, r.k, r.m);
   // horas que pide el modelo para el volumen del PROPIO mes (diagnóstico de eficiencia, no planta)
-  o.hpNec = (o.isCP || o.platosEq == null) ? null : horasReq(o.platosEq * mixMult(r), r.c);
+  o.hpNec = (o.isCP || o.platosEq == null) ? null : horasReq(o.platosEq * mixMult(r), r.c, r.k, r.m);
   o.pph = (o.hpReal && r.platos) ? r.platos / o.hpReal : null;
   o.hpPersona = horasProdPersona(r.c, r.m);
   o.act = r.act ?? null; o.aut = r.aut ?? null;
@@ -371,7 +391,7 @@ function viewSimulador() {
   const res = rows.map(r => {
     const g = sim.perK[r.k] != null ? sim.perK[r.k] / 100 : sim.growth / 100;
     const proj = r.platosEq * (1 + g);
-    const req = requerido(model.type === 'horas' ? proj * mixMult(r) : proj, model, c, target);
+    const req = requerido(model.type === 'horas' ? proj * mixMult(r) : proj, model, c, target, r.k);
     const act = sim.actOverride[r.k] != null ? sim.actOverride[r.k] : r.act;
     return { k: r.k, city: r.city, platosBase: r.platosEq, g, proj, reqBase: r.req, req, act, aut: r.aut,
       gap: act != null ? act - req : null, gapAut: r.aut != null ? r.aut - req : null, prod: act ? proj / act : null, prodBase: r.prodMes };
@@ -408,7 +428,7 @@ function viewSimulador() {
     <td class="${r.gap < 0 ? 'neg' : ''}">${sgn(r.gap)}</td><td>${sgn(r.gapAut)}</td><td>${fmt(r.prod)}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="card"><h3>Comparación de escenarios (mismo mes de proyección)</h3>
     <div class="tbl-wrap"><table><thead><tr><th class="l">Escenario</th><th>Crecimiento</th><th>Platos</th><th>Sugeridas (${esc(model.id)})</th><th>Activas actuales</th><th>Brecha</th><th>Solicitud neta*</th></tr></thead><tbody>
-    ${Object.entries(SCEN).map(([n, g]) => { const rq = sum(rows, r => requerido(r.platosEq * (1 + g) * (model.type === 'horas' ? mixMult(r) : 1), model, c, target)); const ac = sumN(rows, r => r.act); const rqA = sum(rows.filter(r => r.act != null), r => requerido(r.platosEq * (1 + g) * (model.type === 'horas' ? mixMult(r) : 1), model, c, target)); const need = sum(rows.filter(r => r.act != null), r => Math.max(0, requerido(r.platosEq * (1 + g) * (model.type === 'horas' ? mixMult(r) : 1), model, c, target) - r.act));
+    ${Object.entries(SCEN).map(([n, g]) => { const rq = sum(rows, r => requerido(r.platosEq * (1 + g) * (model.type === 'horas' ? mixMult(r) : 1), model, c, target, r.k)); const ac = sumN(rows, r => r.act); const rqA = sum(rows.filter(r => r.act != null), r => requerido(r.platosEq * (1 + g) * (model.type === 'horas' ? mixMult(r) : 1), model, c, target)); const need = sum(rows.filter(r => r.act != null), r => Math.max(0, requerido(r.platosEq * (1 + g) * (model.type === 'horas' ? mixMult(r) : 1), model, c, target) - r.act));
       return `<tr><td class="l">${n}</td><td>${pct(g, 0)}</td><td>${fmt(sum(rows, r => r.platosEq * (1 + g)))}</td><td>${fmt(rq)}</td><td>${fmt(ac)}</td><td class="${ac - rqA < 0 ? 'neg' : 'pos'}">${sgn(ac - rqA)}</td><td>${fmt(need)}</td></tr>`; }).join('')}
     </tbody></table></div><div class="note">*Solicitud neta = suma de déficits por cocina, sin compensar con excesos de otras cocinas (la redistribución se evalúa aparte).</div></div>`;
 
@@ -518,6 +538,8 @@ function viewMetodologia() {
    horas_productivas = a + b × platos modelo
    ajustada con cocinas de buen desempeño (IF ≥ mediana y
    % horas extra por falta de personal ≤ mediana)
+   Perú (con horario de operación): a = horas abiertas/semana × días del mes ÷ 7 × ${P3().carga_fija?.personas_min_piso ?? 1} persona(s) en piso
+   (por estación; San Isidro = cocina + sushi) y b = mediana de (horas − a) ÷ platos
 4. Horas productivas por persona/mes =
    (jornada legal semanal − ${p.dias_semana} días × ${p.no_productivo_min_dia} min) × 52/12
 5. Sugerida del mes M = máx(${p.min_personas}, REDONDEAR(horas necesarias
@@ -550,9 +572,9 @@ function viewMetodologia() {
     <p class="note">Para dejar un cambio fijo, edita <span class="mono">config/capacity_models.json</span> y haz push.</p></div>
   </div>
   <div class="card"><h3>Calibración vigente por país</h3><div class="tbl-wrap"><table><thead><tr><th class="l">País</th><th class="l">Meses</th><th>Cocina-mes usadas</th><th>Horas fijas (a)</th><th>Horas por plato (b)</th><th>Platos/h prod.</th><th>R² modelo</th><th>R² simples</th><th>R² estándar</th><th>Jornada ${mlabel(m)}</th><th>H prod. por persona</th></tr></thead>
-    <tbody>${Object.keys(COUNTRIES).map(c => { const k = cal[c]; return k ? `<tr><td class="l">${COUNTRIES[c]}</td><td class="l">${mlabel(k.meses[0])} – ${mlabel(k.meses.slice(-1)[0])}</td><td>${k.n} de ${k.nTotal}</td><td>${fmt(k.a)}</td><td>${fmt(k.b, 4)}</td><td>${fmt(k.pph, 2)}</td><td><b>${fmt(k.r2, 2)}</b></td><td>${fmt(k.r2Simple, 2)}</td><td>${fmt(k.r2Pond, 2)}</td><td>${jornadaSemanal(c, defaultMonth(c))} h</td><td>${fmt(horasProdPersona(c, defaultMonth(c)), 1)}</td></tr>` : `<tr><td class="l">${COUNTRIES[c]}</td><td colspan="10" class="l muted">Sin datos suficientes para calibrar</td></tr>`; }).join('')}</tbody></table></div>
+    <tbody>${Object.keys(COUNTRIES).map(c => { const k = cal[c]; return k ? `<tr><td class="l">${COUNTRIES[c]}</td><td class="l">${mlabel(k.meses[0])} – ${mlabel(k.meses.slice(-1)[0])}</td><td>${k.n} de ${k.nTotal}</td><td>${k.modo === 'horario' ? `<span title="Carga fija por horario de operación: horas abiertas × 1 persona en piso (promedio de las cocinas)">≈ ${fmt(k.a)} <small>por horario</small></span>` : fmt(k.a)}</td><td>${fmt(k.b, 4)}</td><td>${fmt(k.pph, 2)}</td><td><b>${fmt(k.r2, 2)}</b></td><td>${fmt(k.r2Simple, 2)}</td><td>${fmt(k.r2Pond, 2)}</td><td>${jornadaSemanal(c, defaultMonth(c))} h</td><td>${fmt(horasProdPersona(c, defaultMonth(c)), 1)}</td></tr>` : `<tr><td class="l">${COUNTRIES[c]}</td><td colspan="10" class="l muted">Sin datos suficientes para calibrar</td></tr>`; }).join('')}</tbody></table></div>
     <p class="note">${p._doc_jornada || ''} El benchmark usa las cocinas que operan bien (calidad y sin presión de horas extra), por lo que la planta sugerida refleja cómo trabaja una cocina sana, no el promedio.
-    El R² compara qué tan bien explican las horas reales los platos simples y los platos estándar: un R² más alto con platos estándar indica que el tiempo por marca ayuda a explicar la carga de trabajo de ese país.</p></div>
+    En los países con horario de operación cargado (hoy Perú) las horas fijas no se estiman: salen de las horas que cada cocina está abierta × 1 persona en piso por estación, y solo se estima la pendiente (b) como la mediana de las horas por plato de cada cocina-mes, para que ninguna cocina grande domine el ajuste. El R² compara qué tan bien explican las horas reales los platos simples y los platos estándar: un R² más alto con platos estándar indica que el tiempo por marca ayuda a explicar la carga de trabajo de ese país.</p></div>
   ${tiemposCard()}
   <div class="card"><h3>Otras fórmulas</h3><div class="formula">Platos del mes        = Σ unidades principales de pedidos Finalized (order_items)
 Mes en curso         = platos / días transcurridos × días del mes
@@ -944,11 +966,20 @@ function equipos(r) {
   const sh = x => (x && x.platos && x.sp?.platos != null) ? x.sp.platos / x.platos : null;
   const s = r.futuro ? sh(IDX.get(r.k + '|' + prevMonth(r.m))) : sh(r);
   const actS = r.sp?.act ?? null, actC = r.act != null && actS != null ? r.act - actS : null;
-  // Sugerida por equipo: se reparte la de la cocina completa según los platos ponderados del mes base (mes anterior)
+  // Sugerida por equipo: horas necesarias de cada estación (carga fija por horario + pendiente × platos del mes base);
+  // la sugerida de la cocina completa se reparte en proporción a esas horas.
   const base = IDX.get(r.k + '|' + prevMonth(r.m));
-  const pS = base && base.platos_pond && base.sp?.pond != null ? base.sp.pond / base.platos_pond : null;
+  const cal = D.calib?.[r.c];
   let reqS = null, reqC = null;
-  if (r.req != null && pS != null) { reqS = Math.max(sp.sushi.min ?? 1, Math.round(r.req * pS)); reqC = Math.max(sp.cocina.min ?? 1, r.req - reqS); }
+  if (r.req != null && base && base.platos && base.sp?.platos != null) {
+    const pondS = base.sp.pond ?? base.sp.platos, pondC = (base.platos_pond ?? base.platos) - pondS;
+    const xS = (1 - PESO()) * base.sp.platos + PESO() * pondS, xC = (1 - PESO()) * (base.platos - base.sp.platos) + PESO() * pondC;
+    let hS, hC;
+    if (cal?.modo === 'horario' && aHorario(r.k, r.m, 'sushi') != null) { hS = aHorario(r.k, r.m, 'sushi') + cal.b * xS; hC = aHorario(r.k, r.m, 'cocina') + cal.b * xC; }
+    else { const t = (base.platos_pond ?? base.platos); hS = pondS / t; hC = pondC / t; }
+    const share = hS / (hS + hC);
+    reqS = Math.max(sp.sushi.min ?? 1, Math.round(r.req * share)); reqC = Math.max(sp.cocina.min ?? 1, r.req - reqS);
+  }
   const tol = S.params.tolerancia || 0;
   const mk = (id, label, act, f, marcas, req) => {
     const gap = act != null && req != null ? act - req : null;

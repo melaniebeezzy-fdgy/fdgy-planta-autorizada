@@ -73,3 +73,13 @@ La planta sugerida del mes M se calcula con los platos del mes M − 1. Octubre 
 - Planeación de planta abre directamente en ese mes.
 - La calibración (a, b) no cambia: sigue midiendo cuántas horas necesita un volumen en el mismo mes. El rezago solo aplica al calcular la planta.
 - El diagnóstico de eficiencia de una cocina compara sus horas reales con las horas que pide el modelo para el volumen del mismo mes.
+
+## Carga fija por horario de operación (Perú)
+
+Perú tiene pocas cocinas (5) y la regresión `horas = a + b × platos` daba una carga fija negativa (a ≈ −141 h), que no tiene sentido operativo. Para los países con horario de operación cargado (`config/horarios_operacion.json`, tabla *Plataforma* del equipo) se cambia la estimación:
+
+* **a (carga fija) no se estima, se calcula por cocina:** `a = horas abiertas por semana × días del mes ÷ 7 × personas mínimas en piso`. El parámetro `carga_fija.personas_min_piso` (en `config/capacity_models.json`) es 1: es lo que implica la carga fija estimada en Colombia (≈ 439 h) y México (≈ 315 h). Cada estación cuenta por separado (San Isidro = cocina + sushi).
+* **b (horas por plato) = mediana de `(horas productivas − a) ÷ platos modelo`** de cada cocina-mes de la muestra benchmark. La mediana evita que una cocina grande (San Isidro, ~12.000 platos) domine la pendiente, como pasa con mínimos cuadrados.
+* El mínimo de 5 personas por cocina se mantiene.
+* En la calibración vigente (6 meses): b ≈ 0,085 h/plato (Colombia 0,099) y R² 0,88, frente a 0,78 con el ajuste anterior.
+* La sugerida por equipo de San Isidro usa la carga fija de cada estación (horario de cocina y de sushi) más b × los platos ponderados de cada equipo; la sugerida de la cocina completa se reparte en proporción a esas horas.

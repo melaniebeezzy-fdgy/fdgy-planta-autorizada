@@ -1,0 +1,12 @@
+{
+ "_doc": "Horario de apertura y cierre en plataforma (tabla 'Plataforma' compartida por el equipo, 2026-11-30). Se usa para la carga fija del modelo: horas abiertas × personas mínimas en piso. Formato HH:MM en 24 h; cada clave agrupa los días a los que aplica. Las cocinas con dos equipos (San Isidro) tienen una estación por equipo.",
+ "cocinas": {
+  "01 SAN ISIDRO": { "equipos": {
+    "cocina": { "lun-mar-mie": ["07:15", "22:00"], "jue-vie-sab-dom": ["07:15", "22:45"] },
+    "sushi":  { "lun-mar-mie-jue": ["11:00", "21:30"], "vie-sab-dom": ["12:00", "22:30"] } } },
+  "06 SURQUILLO": { "equipos": { "cocina": { "lun-mar-mie": ["07:15", "22:00"], "jue-vie-sab-dom": ["07:15", "23:00"] } } },
+  "08 GONZALES PRADA": { "equipos": { "cocina": { "lun-mar-mie-jue-vie-sab-dom": ["07:15", "22:00"] } } },
+  "04 LA ALBORADA": { "equipos": { "cocina": { "lun-mar-mie-jue-vie-sab-dom": ["07:15", "22:00"] } } },
+  "03 LA MOLINA": { "equipos": { "cocina": { "lun-mar-mie-jue-vie-sab-dom": ["07:15", "22:00"] } } }
+ }
+}
