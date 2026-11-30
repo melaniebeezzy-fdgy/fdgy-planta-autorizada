@@ -10,7 +10,7 @@ let D = null;                 // data.json
 let K = {};                   // kitchens by id
 const S = {                   // estado de la UI
   view: 'resumen', country: 'MEX', month: null, city: '', kitchen: null,
-  rc: 'ALL',                    // filtro País del resumen ejecutivo (ALL = Foodology)
+  rc: 'COL',                    // país seleccionado en el resumen ejecutivo (pestañas; sin vista global)
   aCity: '',                    // ciudad seleccionada en Análisis operativo
   planTab: 'planta', cfgTab: 'metodologia',
   params: { tolerancia: 0, modelo: {}, sinCP: true, umbral: { brecha: 0.05, cobOk: 0.97, cobWarn: 0.90 } },
@@ -749,20 +749,20 @@ const HM_COLS = [
 const hmVal = (x, k) => ({ gap: x.a.gapPct, cob: x.a.cob, growth: x.growth, prod: x.a.prod, ifv: x.a.ifv, ot: x.a.ot, he: x.a.heFaltaPct })[k];
 const TOP_SORT = { gapAct: ['Déficit de personas', 1], gapPct: ['Déficit % de la sugerida', 1], platosEq: ['Platos', -1], prodMes: ['Platos por persona', -1], ifv: ['IF más bajo', 1], ot: ['On Time más bajo', 1], heFaltaPct: ['% HE por falta de personal', -1] };
 function viewResumen() {
-  renderFilters({ rc: true, month: true, city: true, cc: S.rc });
+  if (!COUNTRIES[S.rc]) S.rc = COUNTRIES[S.country] ? S.country : Object.keys(COUNTRIES)[0];
+  renderFilters({ month: true, city: true, cc: S.rc });
   const c = S.rc, m = S.month, partial = isPartial(c, m);
   const rows = rowsFor(c, m, S.city), a = aggregate(rows), p = aggregate(rowsFor(c, prevMonth(m), S.city));
   const kit = kitchenRows(rows);
   const nDefK = kit.filter(r => r.gapAct < 0).length, nExcK = kit.filter(r => r.gapAct > 0).length;
-  const scope = S.city ? S.city : c === 'ALL' ? 'Foodology' : COUNTRIES[c];
+  const scope = S.city ? S.city : COUNTRIES[c];
   // respuesta principal
   const verdict = a.gapAct == null ? 'Sin datos de planta activa para el periodo.'
     : `${isFuture(c, m) ? `Para ${mlabel(m)}, con los platos de ${mlabel(prevMonth(m))}, en` : 'En'} ${esc(scope)} faltan <b class="hl-def">${fmt(Math.abs(a.defBruto))} personas</b> en ${nDefK} cocinas y sobran <b class="hl-exc">${fmt(a.excBruto)}</b> en ${nExcK}. ${a.gapAct < 0 ? `El déficit neto es de <b>${fmt(Math.abs(a.gapAct))}</b> (${pct(Math.abs(a.gapPct), 0)} de la sugerida).` : `En neto hay <b>${fmt(a.gapAct)}</b> personas por encima de la sugerida, pero el déficit por cocina no se compensa solo: requiere redistribuir.`}`;
-  // comparativo de países (siempre los tres, mismo mes)
-  const comp = Object.keys(COUNTRIES).map(cc => ({ cc, a: aggregate(rowsFor(cc, m, '')) })).sort((x, y) => (x.a.gapPct ?? 9) - (y.a.gapPct ?? 9));
   // ciudades
   if (!S.hmKey) S.hmKey = 'gap';
   const cs = cityStats(c, m, S.city).filter(x => x.a.reqK);
+  const cityL = cs.slice().sort((x, y) => (x.a.gapPct ?? 9) - (y.a.gapPct ?? 9));
   const col = HM_COLS.find(x => x[0] === S.hmKey);
   cs.sort((x, y) => { const vx = hmVal(x, col[0]), vy = hmVal(y, col[0]); if (vx == null) return 1; if (vy == null) return -1; return col[2] < 0 ? vx - vy : vy - vx; });
   const colVals = Object.fromEntries(HM_COLS.map(([k]) => [k, cs.map(x => hmVal(x, k))]));
@@ -773,6 +773,7 @@ function viewResumen() {
     .sort((x, y) => dir * (x[S.topKey] - y[S.topKey]) || (x.gapAct - y.gapAct)).slice(0, 10);
 
   $('#content').innerHTML = `
+  <div class="subtabs" id="rcTabs">${Object.keys(COUNTRIES).map(k => `<a data-rc="${k}" class="${k === c ? 'on' : ''}">${flagC(k)}</a>`).join('')}</div>
   <div class="answer"><div><div class="q">¿Tenemos la planta adecuada para el volumen que procesamos?</div><div class="a">${verdict}</div></div>
     <div class="meta">${mlabel(m)}${partial ? ` · datos al ${D.meta.corte_ventas}` : ''}<br>${nDefK + nExcK + a.nOk} cocinas evaluadas</div></div>
   <div class="hero-row">
@@ -787,14 +788,14 @@ function viewResumen() {
     ['Cocinas', fmt(a.cocinas), `${a.nDef} en déficit · ${a.nExc} en exceso`],
     ['Productividad', fmt(a.prod), `platos / persona / mes · ${fmt(a.prodDia, 1)} por día`],
   ])}
-  <div class="card"><div class="card-h"><div><h3>Comparativo por país</h3><div class="q">¿Qué país tiene mayor déficit? Ordenado por brecha % de la sugerida · clic en un país para analizarlo</div></div></div>
+  <div class="card"><div class="card-h"><div><h3>Ciudades de ${esc(COUNTRIES[c])}</h3><div class="q">¿Qué ciudad tiene mayor déficit? Ordenado por brecha % de la sugerida · clic en una ciudad para analizarla</div></div></div>
     <div class="grid g2" style="grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start"><div>
-      ${bullets(comp.map(x => ({ label: flagC(x.cc), sub: `${x.a.nDef} cocinas en déficit · Aut. ${fmt(x.a.autBase)}`, act: x.a.actK, req: x.a.reqK, aut: x.a.autBase, go: `c|${x.cc}`,
+      ${bullets(cityL.map(x => ({ label: esc(x.city), sub: `${x.a.nDef} ${x.a.nDef === 1 ? "cocina" : "cocinas"} en déficit · Aut. ${fmt(x.a.autBase)}`, act: x.a.actK, req: x.a.reqK, aut: x.a.autBase, go: `city|${x.c}|${esc(x.city)}`,
         tag: x.a.gapAct == null ? '—' : stTag(stGap(x.a.gapPct), `${sgn(x.a.gapAct)} · ${pct(x.a.gapPct, 0)}`) })))}</div>
-      <div class="tbl-wrap"><table><thead><tr><th class="l">País</th><th>Platos</th><th>Cocinas</th><th>Déficit</th><th>Exceso</th><th>Cobertura</th><th>Platos / pers.</th><th>IF</th><th>On Time</th></tr></thead><tbody>
-      ${comp.map(x => `<tr class="click" data-go="c|${x.cc}"><td class="l"><b>${flagC(x.cc)}</b></td><td>${fmt(x.a.platosEq)}</td><td>${x.a.cocinas}</td><td class="neg">${sgn(x.a.defBruto)}</td><td>${sgn(x.a.excBruto)}</td><td>${x.a.cob == null ? '—' : stTag(stCob(x.a.cob), pct(x.a.cob, 0))}</td><td>${fmt(x.a.prod)}</td><td>${pct(x.a.ifv, 2)}</td><td>${pct(x.a.ot, 1)}</td></tr>`).join('')}
+      <div class="tbl-wrap" style="max-height:420px"><table><thead><tr><th class="l">Ciudad</th><th>Cocinas</th><th>Platos</th><th>Déficit</th><th>Exceso</th><th>Cobertura</th><th>Platos / pers.</th><th>IF</th><th>On Time</th></tr></thead><tbody>
+      ${cityL.map(x => `<tr class="click" data-go="city|${x.c}|${esc(x.city)}"><td class="l"><b>${esc(x.city)}</b></td><td>${x.a.cocinas}</td><td>${fmt(x.a.platosEq)}</td><td class="neg">${sgn(x.a.defBruto)}</td><td>${sgn(x.a.excBruto)}</td><td>${x.a.cob == null ? '—' : stTag(stCob(x.a.cob), pct(x.a.cob, 0))}</td><td>${fmt(x.a.prod)}</td><td>${pct(x.a.ifv, 2)}</td><td>${pct(x.a.ot, 1)}</td></tr>`).join('')}
       </tbody></table></div></div>
-      <div class="note" style="margin-top:8px">Mismo mes para los tres países; cada uno con su propio modelo calibrado. Activa, sugerida y autorizada se comparan sobre las mismas cocinas (las que tienen sugerida).</div></div>
+      <div class="note" style="margin-top:8px">Activa, sugerida y autorizada se comparan sobre las mismas cocinas (las que tienen sugerida). Cada país usa su propio modelo calibrado.</div></div>
     <div class="card"><div class="card-h"><div><h3>Ciudades: dónde está el problema de capacidad</h3><div class="q">Clic en una ciudad para profundizar</div></div>
       <div class="f"><label>Ordenar y resaltar por</label><select id="hmKey">${HM_COLS.map(([k, t]) => `<option value="${k}" ${S.hmKey === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
       <div class="tbl-wrap" style="max-height:460px"><table class="hm"><thead><tr><th class="l">Ciudad</th><th>Cocinas</th><th>Platos</th><th>Act / Sug</th>${HM_COLS.map(([k, t]) => `<th class="${k === S.hmKey ? 'sel' : ''}">${t}</th>`).join('')}</tr></thead><tbody>
@@ -816,6 +817,7 @@ function viewResumen() {
     </tbody></table></div></div>
   ${evoCards('rs')}`;
   bindGo($('#content'));
+  document.querySelectorAll('#rcTabs a').forEach(el => el.onclick = () => { S.rc = el.dataset.rc; S.country = S.rc; S.city = ''; if (!months(S.rc).includes(S.month)) S.month = defaultMonth(S.rc); render(); });
   $('#hmKey').onchange = e => { S.hmKey = e.target.value; render(); };
   $('#topKey').onchange = e => { S.topKey = e.target.value; render(); };
   drawEvo('rs', c, S.city);
@@ -833,7 +835,7 @@ function crumbs() {
     <span class="lvl">Nivel: <b>${lvl}</b> · ${mlabel(S.month)} ${projNote(c, S.month)}</span></div>`;
 }
 function bindCrumbs() {
-  $('[data-crumb=root]').onclick = () => { S.rc = 'ALL'; S.city = ''; go('resumen'); };
+  $('[data-crumb=root]').onclick = () => { S.rc = S.country; S.city = ''; go('resumen'); };
   $('#bcC').onchange = e => openCountry(e.target.value);
   $('#bcCity').onchange = e => { S.aCity = e.target.value; S.kitchen = null; render(); };
   $('#bcK') && ($('#bcK').onchange = e => { S.kitchen = e.target.value || null; render(); });
@@ -1075,7 +1077,7 @@ function render() {
   if (S.city && !cities(mc).includes(S.city)) S.city = '';
   $('#viewTitle').textContent = TITLES[S.view];
   const sub = {
-    resumen: () => `${S.rc === 'ALL' ? 'Foodology · México, Colombia y Perú' : COUNTRIES[S.rc]}${S.city ? ' · ' + S.city : ''} · ${mlabel(S.month)}`,
+    resumen: () => `${COUNTRIES[S.rc]}${S.city ? ' · ' + S.city : ''} · ${mlabel(S.month)}`,
     analisis: () => 'Foodology › País › Ciudad › Cocina',
     planeacion: () => S.planTab === 'sim' ? 'Escenarios de crecimiento: no modifican datos reales' : `${SW_NAMES[S.paisSel || S.country]} · ${mlabel(S.month)} · ${modelFor((S.paisSel || S.country) === 'ALL' ? 'MEX' : (S.paisSel || S.country)).name}`,
     config: () => 'Supuestos del modelo y estado de las fuentes',
