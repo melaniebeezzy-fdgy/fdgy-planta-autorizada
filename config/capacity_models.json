@@ -75,7 +75,9 @@
           "peso_pct": 100,
           "min_ordenes_marca": 100,
           "_doc": "Platos ponderados = Σ platos de cada marca × (minutos por plato de la marca ÷ minutos por plato del país). peso_pct mezcla platos simples (0) y ponderados (100). Umbrales de atípicos en lib/queries.js (TIEMPOS)."
-        }
+        },
+        "umbral_prod_pct": 85,
+        "umbral_min_cocinas_ciudad": 3
       }
     },
     {

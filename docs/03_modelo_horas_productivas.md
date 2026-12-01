@@ -105,3 +105,9 @@ Planeación muestra por cocina **Por contratar** (Sugerida − Activa si es posi
 - Cargas: cesantías 8,33 %, intereses 1 %, prima 8,33 % (sobre salario + auxilio + recargos), vacaciones 4,17 % (solo salario), pensión 12 %, ARL riesgo I 0,522 % y caja 4 % (sobre salario + recargos). Empresa exonerada de salud, SENA e ICBF (salarios < 10 SMMLV). No incluye dotación, bonos ni horas extra.
 - Supuestos a confirmar con Nómina: clase de riesgo ARL, tratamiento de las prestaciones sobre los recargos y el descanso compensatorio por trabajo dominical.
 - El total suma solo los déficits; no netea los excesos de otras cocinas (redistribuir es una alternativa a contratar).
+
+## Umbral de platos por persona y contratación en el simulador
+
+**Umbral por ciudad.** Para cada cocina se calcula platos/persona = platos del mes base (mes anterior, proyectado a mes completo) ÷ personas activas. El umbral de una ciudad es un % (por defecto 85 %, parámetro `umbral_prod_pct`, editable en Metodología y en el Simulador) de la mediana de esa métrica entre las cocinas de la ciudad. Con menos de `umbral_min_cocinas_ciudad` (3) cocinas se usa la mediana del país. Una cocina por debajo del umbral con personas por contratar se marca **“Eficiencia primero”**: antes de contratar se revisan tiempos y eficiencia.
+
+**Contratación en el simulador.** Se define cuántas personas contratar por ciudad o por país (por defecto, lo recomendado = déficit de las cocinas sobre el umbral). La asignación entrega de a una persona a la cocina con más personas faltantes; en empate, a la de más platos/persona. Las cocinas bajo el umbral no reciben personas (su costo se muestra como “costo evitado”) salvo que se fuercen manualmente en la columna “Forzar”. Lo no asignado queda como déficit restante. Costo mensual = personas asignadas × costo por persona (con cargas y recargos, solo Colombia).

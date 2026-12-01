@@ -14,7 +14,7 @@ const S = {                   // estado de la UI
   aCity: '',                    // ciudad seleccionada en Análisis operativo
   planTab: 'planta', cfgTab: 'metodologia',
   params: { tolerancia: 0, modelo: {}, costoMes: {}, sinCP: true, umbral: { brecha: 0.05, cobOk: 0.97, cobWarn: 0.90 } },
-  sim: { growth: 8, scenario: 'base', months: 1, perK: {}, model: null, actOverride: {} },
+  sim: { growth: 8, scenario: 'base', months: 1, perK: {}, model: null, actOverride: {}, hire: { modo: 'ciudad', pais: null, ciudad: {}, manual: {} } },
 };
 const charts = [];
 
@@ -146,6 +146,31 @@ function requerido(platosMes, model, country, month, kid) {
 const platosMes = r => r.platos == null ? null : (r.parcial ? r.platos / r.dias_trans * r.dias_mes : r.platos);
 let IDX = new Map();   // kitchen|mes -> fila cruda
 const isFuture = (c, m) => D.rows.some(r => (c === 'ALL' || r.c === c) && r.m === m && r.futuro);
+/** Umbral de platos por persona de cada ciudad = X % de la mediana de las cocinas de esa ciudad (con menos de N cocinas se usa la mediana del país).
+ *  Por debajo del umbral la cocina hace pocos platos por persona: antes de contratar conviene revisar tiempos y eficiencia. */
+const umbralPct = () => (S.params.umbralPct ?? P3().umbral_prod_pct ?? 85) / 100;
+function umbralesCiudad(list, pct = umbralPct()) {
+  const med = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+  const out = new Map(), all = med(list.map(x => x.prod)), minK = P3().umbral_min_cocinas_ciudad ?? 3, by = {};
+  out.set('_pais', all == null ? null : all * pct);
+  list.forEach(x => (by[x.city] = by[x.city] || []).push(x.prod));
+  for (const c in by) out.set(c, by[c].length >= minK ? med(by[c]) * pct : out.get('_pais'));
+  return out;
+}
+const _umbMes = new Map();
+/** Umbrales del mes M: platos del mes base (proyectados a mes completo) ÷ planta activa de cada cocina. */
+function umbralesMes(country, m) {
+  const key = `${country}|${m}|${umbralPct()}|${D.meta?.generado}`; if (_umbMes.has(key)) return _umbMes.get(key);
+  const list = [];
+  for (const r of D.rows) {
+    if (r.c !== country || r.m !== m) continue;
+    const k = K[r.k]; if (!k || k.tipo === 'CP' || k.type === 'PRODUCTION_CENTER' || !(r.act > 0)) continue;
+    const base = IDX.get(r.k + '|' + prevMonth(m)), pl = base ? platosMes(base) : null;
+    if (pl == null || pl < (P3().platos_min_operacion ?? 0)) continue;
+    list.push({ city: k.city, prod: pl / r.act });
+  }
+  const o = umbralesCiudad(list); _umbMes.set(key, o); return o;
+}
 /** Costo mensual de una persona más (país con costos cargados: hoy COL): salario + auxilio + recargos nocturno y dominical/festivo (según las horas
  *  que la cocina trabaja de noche y en domingo/festivo) + cargas de ley sobre todo eso. El salario real se puede escribir en Metodología. */
 const fmtCOP = v => v == null ? '<span class="na">—</span>' : '$ ' + Math.round(v).toLocaleString('es-CO');
@@ -217,6 +242,11 @@ function calc(r, model) {
   o.sinAutorizar = (o.porContratar != null && o.aut != null && o.act != null) ? Math.max(0, o.porContratar - Math.max(0, o.aut - o.act)) : null;
   o.costoMes = (cp && o.porContratar != null) ? o.porContratar * cp.total : null;
   o.costoPorPersona = cp ? cp.total : null;
+  // Umbral de platos por persona de la ciudad: por debajo, antes de contratar se revisa eficiencia
+  o.prodBase = (o.platosBase != null && o.act > 0) ? o.platosBase / o.act : null;
+  const um = o.isCP ? null : umbralesMes(r.c, r.m); o.umbral = um ? (um.get(o.city) ?? um.get('_pais')) : null;
+  o.bajoUmbral = o.prodBase != null && o.umbral != null && o.prodBase < o.umbral;
+  o.prioridad = o.porContratar > 0 ? (o.bajoUmbral ? 'Eficiencia primero' : 'Contratar') : null;
   o.cob = (o.act != null && o.aut) ? o.act / o.aut : null;
   o.util = (o.req != null && o.act) ? o.req / o.act : null;
   o.prodMes = (o.platosEq != null && o.act) ? o.platosEq / o.act : null;
@@ -428,15 +458,44 @@ function viewSimulador() {
   const c = S.country, base = S.month, sim = S.sim;
   const model = sim.model ? D.models.models.find(m => m.id === sim.model) : modelFor(c);
   const target = addMonths(base, sim.months);
-  const rows = kitchenRows(rowsFor(c, base, S.city)).filter(r => r.platos);
-  const res = rows.map(r => {
+  const rowsAll = kitchenRows(rowsFor(c, base, null)).filter(r => r.platos), rows = S.city ? rowsAll.filter(r => r.city === S.city) : rowsAll;
+  const mkRes = r => {
     const g = sim.perK[r.k] != null ? sim.perK[r.k] / 100 : sim.growth / 100;
     const proj = r.platosEq * (1 + g);
     const req = requerido(model.type === 'horas' ? proj * mixMult(r) : proj, model, c, target, r.k);
     const act = sim.actOverride[r.k] != null ? sim.actOverride[r.k] : r.act;
     return { k: r.k, city: r.city, platosBase: r.platosEq, g, proj, reqBase: r.reqModelo ?? r.req, req, act, aut: r.aut,
-      gap: act != null ? act - req : null, gapAut: r.aut != null ? r.aut - req : null, prod: act ? proj / act : null, prodBase: r.prodMes };
+      gap: act != null ? act - req : null, gapAut: r.aut != null ? r.aut - req : null, prod: act ? proj / act : null, prodBase: r.prodMes, c: r.c };
+  };
+  const resAll = rowsAll.map(mkRes), res = S.city ? resAll.filter(r => r.city === S.city) : resAll;
+  // ---- Contratación: asignación por ciudad o país (déficit y luego productividad; bajo umbral = eficiencia primero)
+  const hire = sim.hire, hm = hire.manual;
+  const umb = umbralesCiudad(resAll.filter(r => r.act > 0 && r.proj > 0).map(r => ({ city: r.city, prod: r.proj / r.act })));
+  res.forEach(r => {
+    r.faltan = r.act != null ? Math.max(0, r.req - r.act) : 0;
+    r.umbral = umb.get(r.city) ?? umb.get('_pais'); r.bajo = r.prod != null && r.umbral != null && r.prod < r.umbral;
+    const cpk = costoPersona(r.c, r.k, target); r.cp = cpk ? cpk.total : null;
   });
+  const elegible = r => hm[r.k] == null && !r.bajo;
+  const recom = list => sum(list, r => hm[r.k] != null ? hm[r.k] : (r.bajo ? 0 : r.faltan));
+  const asignar = (list, pool) => {
+    const a = {}; let left = pool;
+    list.forEach(r => { a[r.k] = 0; if (hm[r.k] != null) { a[r.k] = hm[r.k]; left -= hm[r.k]; } });
+    const el = list.filter(elegible);
+    while (left > 0) {
+      let best = null, bd = 0;
+      for (const r of el) { const rem = r.faltan - a[r.k]; if (rem > bd || (rem === bd && rem > 0 && (r.prod ?? 0) > (best.prod ?? 0))) { best = r; bd = rem; } }
+      if (!best) break; a[best.k]++; left--;
+    }
+    return a;
+  };
+  const byCity = {}; res.forEach(r => (byCity[r.city] = byCity[r.city] || []).push(r));
+  const cities = Object.keys(byCity).sort();
+  const pool = {}; let asg = {};
+  if (hire.modo === 'pais') { const n = hire.pais != null ? hire.pais : recom(res); asg = asignar(res, n); pool.pais = n; }
+  else cities.forEach(ci => { const n = hire.ciudad[ci] != null ? hire.ciudad[ci] : recom(byCity[ci]); pool[ci] = n; Object.assign(asg, asignar(byCity[ci], n)); });
+  res.forEach(r => { r.asg = asg[r.k] || 0; r.actTras = r.act != null ? r.act + r.asg : null; r.faltanTras = r.act != null ? Math.max(0, r.req - r.actTras) : 0; r.costoH = r.cp != null ? r.asg * r.cp : null; });
+  const hasCost = res.some(r => r.cp != null);
   const T = f => sumN(res, f);
   const tAct = sumN(res.filter(r => r.act != null), r => r.act), tReqA = sumN(res.filter(r => r.act != null), r => r.req);
   $('#content').innerHTML = planTabs() + `
@@ -458,8 +517,32 @@ function viewSimulador() {
     ${kpi('Personas activas', fmt(tAct), 'Con ajustes del escenario', C.act)}
     ${kpi('Planta autorizada', fmt(T(r => r.aut)), '', C.aut)}
     ${kpi('Déficit / exceso', `<span class="${tAct - tReqA < 0 ? 'neg' : 'pos'}">${sgn(tAct - tReqA)}</span>`, `${res.filter(r => r.gap < 0).length} cocinas en déficit`)}
+    ${kpi('Contrataciones elegidas', fmt(sum(res, r => r.asg)), `Recomendado ${fmt(recom(res))}`, C.act)}
+    ${hasCost ? kpi('Costo mensual de contratar', fmtCOP(T(r => r.costoH)), 'Con cargas y recargos', C.req) : ''}
+    ${kpi('Déficit restante', fmt(T(r => r.faltanTras)), `${fmt(sum(res.filter(r => r.bajo && r.faltan > 0), r => r.faltan))} en eficiencia primero`)}
     ${kpi('Productividad esperada', fmt(tAct ? sumN(res.filter(r => r.act), r => r.proj) / tAct : null), 'platos/persona/mes')}
   </div>
+  <div class="card"><h3>Contratación: personas por ciudad o país <span class="hint">redistribuye según déficit y productividad; las cocinas bajo el umbral quedan en “eficiencia primero”</span></h3>
+    <div class="filters" style="justify-content:flex-start">
+      <div class="f"><label>Definir contratación a nivel</label><select id="hMode"><option value="ciudad" ${hire.modo === 'ciudad' ? 'selected' : ''}>Ciudad</option><option value="pais" ${hire.modo === 'pais' ? 'selected' : ''}>País</option></select></div>
+      ${hire.modo === 'pais' ? `<div class="f"><label>Personas a contratar (${esc(c)})</label><input type="number" id="hPais" min="0" step="1" value="${pool.pais}" style="${hire.pais != null ? 'border-color:#7A5BB5' : ''}"></div>` : ''}
+      <div class="f"><label>Umbral (% mediana ciudad)</label><input type="number" id="hUmb" min="0" max="150" step="5" value="${Math.round(umbralPct() * 100)}"></div>
+      <div class="f"><label>&nbsp;</label><button class="ghost" id="hReset">Volver a lo recomendado</button></div>
+    </div>
+    <div class="note" style="margin:8px 0">Cada persona se asigna a la cocina con más personas faltantes (ante empate, la de más platos por persona). Las cocinas con platos/persona por debajo del umbral de su ciudad no reciben personas salvo que las fuerces en la tabla de abajo. Lo no asignado queda como déficit restante. Si bajas el número de una ciudad y lo subes en otra verás el costo total al instante.</div>
+    <div class="tbl-wrap"><table><thead><tr><th class="l">Ciudad</th><th>Cocinas</th><th>Sugerida</th><th>Activa</th><th>Faltan</th><th>Eficiencia primero</th><th>Recomendado</th><th>Contratar</th><th>Asignadas</th><th>Quedan faltando</th>${hasCost ? '<th>Costo mensual</th><th>Costo evitado</th>' : ''}</tr></thead>
+    <tbody>${cities.map(ci => { const L = byCity[ci], bj = L.filter(r => r.bajo && r.faltan > 0 && hm[r.k] == null), n = pool[ci] ?? sum(L, r => r.asg);
+    const ev = bj.some(r => r.cp != null) ? sum(bj, r => r.faltan * (r.cp ?? 0)) : null;
+    return `<tr><td class="l"><b>${esc(ci)}</b></td><td>${L.length}</td><td>${fmt(sum(L, r => r.req))}</td><td>${fmt(sumN(L, r => r.act))}</td><td>${fmt(sum(L, r => r.faltan))}</td>
+    <td>${bj.length ? `<span class="chip st-exceso">${bj.length} coc. · ${fmt(sum(bj, r => r.faltan))} pers.</span>` : '—'}</td><td>${fmt(recom(L))}</td>
+    <td>${hire.modo === 'ciudad' ? `<input class="cell" type="number" min="0" step="1" data-hc="${esc(ci)}" value="${n}" style="${hire.ciudad[ci] != null ? 'border-color:#7A5BB5' : ''}">` : '<span class="muted">por país</span>'}</td>
+    <td><b>${fmt(sum(L, r => r.asg))}</b></td><td class="${sum(L, r => r.faltanTras) > 0 ? 'neg' : ''}">${fmt(sum(L, r => r.faltanTras))}</td>${hasCost ? `<td>${fmtCOP(sumN(L, r => r.costoH))}</td><td>${ev == null ? '—' : fmtCOP(ev)}</td>` : ''}</tr>`; }).join('')}<tr class="tot"><td class="l">TOTAL</td><td>${res.length}</td><td>${fmt(T(r => r.req))}</td><td>${fmt(tAct)}</td><td>${fmt(T(r => r.faltan))}</td><td></td><td>${fmt(recom(res))}</td><td>${fmt(sum(res, r => r.asg))}</td><td>${fmt(sum(res, r => r.asg))}</td><td>${fmt(T(r => r.faltanTras))}</td>${hasCost ? `<td>${fmtCOP(T(r => r.costoH))}</td><td>${fmtCOP(sum(res.filter(r => r.bajo && hm[r.k] == null), r => r.faltan * (r.cp ?? 0)))}</td>` : ''}</tr></tbody></table></div></div>
+  <div class="card"><h3>Asignación por cocina <span class="hint">escribe “Forzar” para asignar personas manualmente (incluso bajo umbral); vacío = automático</span></h3>
+  <div class="tbl-wrap"><table><thead><tr><th class="l">Cocina</th><th class="l">Ciudad</th><th>Faltan</th><th>Platos/pers.</th><th>Umbral</th><th class="l">Prioridad</th><th>Forzar</th><th>Asignadas</th><th>Act. tras contratar</th><th>Faltan tras</th>${hasCost ? '<th>Costo mensual</th>' : ''}</tr></thead>
+  <tbody>${res.filter(r => r.faltan > 0 || r.asg > 0 || hm[r.k] != null).sort((a, b) => b.faltan - a.faltan || (b.prod ?? 0) - (a.prod ?? 0)).map(r => `<tr><td class="l"><b>${esc(r.k)}</b></td><td class="l">${esc(r.city)}</td><td>${fmt(r.faltan)}</td>
+    <td class="${r.bajo ? 'neg' : ''}">${fmt(r.prod)}</td><td>${fmt(r.umbral)}</td><td class="l">${r.faltan <= 0 ? '—' : r.bajo ? '<span class="chip st-exceso" title="Platos por persona bajo el umbral de la ciudad: revisar tiempos y eficiencia antes de contratar">Eficiencia primero</span>' : '<span class="chip st-deficit">Contratar</span>'}</td>
+    <td><input class="cell" type="number" min="0" step="1" data-hm="${esc(r.k)}" value="${hm[r.k] ?? ''}" placeholder="auto" style="${hm[r.k] != null ? 'border-color:#7A5BB5' : ''}"></td>
+    <td><b>${fmt(r.asg)}</b></td><td>${fmt(r.actTras)}</td><td class="${r.faltanTras > 0 ? 'neg' : ''}">${fmt(r.faltanTras)}</td>${hasCost ? `<td>${r.costoH == null ? '—' : fmtCOP(r.costoH)}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>
   <div class="card"><h3>Resultado por cocina <span class="hint">edita “Crec. %” o “Activa sim.” para ajustar una cocina</span></h3>
   <div class="tbl-wrap"><table><thead><tr><th class="l">Cocina</th><th class="l">Ciudad</th><th>Platos base</th><th>Crec. %</th><th>Platos proy.</th><th>Sug. actual</th><th>Sug. proy.</th><th>Δ sug.</th><th>Autorizada</th><th>Activa sim.</th><th>Act − Sug</th><th>Aut − Sug</th><th>Pl/pers. proy.</th></tr></thead>
   <tbody>${res.sort((a, b) => (a.gap ?? 99) - (b.gap ?? 99)).map(r => `<tr><td class="l"><b>${esc(r.k)}</b></td><td class="l">${esc(r.city)}</td><td>${fmt(r.platosBase)}</td>
@@ -477,10 +560,16 @@ function viewSimulador() {
   $('#sG').onchange = e => { sim.growth = +e.target.value; sim.scenario = 'personalizado'; viewSimulador(); };
   $('#sM').onchange = e => { sim.months = Math.max(1, +e.target.value); viewSimulador(); };
   $('#sModel').onchange = e => { sim.model = e.target.value; viewSimulador(); };
-  $('#sReset').onclick = () => { sim.perK = {}; sim.actOverride = {}; viewSimulador(); };
+  $('#sReset').onclick = () => { sim.perK = {}; sim.actOverride = {}; sim.hire = { modo: hire.modo, pais: null, ciudad: {}, manual: {} }; viewSimulador(); };
+  $('#hMode').onchange = e => { hire.modo = e.target.value; viewSimulador(); };
+  $('#hReset').onclick = () => { sim.hire = { modo: hire.modo, pais: null, ciudad: {}, manual: {} }; viewSimulador(); };
+  $('#hUmb').onchange = e => { S.params.umbralPct = Math.max(0, +e.target.value); viewSimulador(); };
+  if ($('#hPais')) $('#hPais').onchange = e => { hire.pais = e.target.value === '' ? null : Math.max(0, +e.target.value); viewSimulador(); };
+  document.querySelectorAll('input[data-hc]').forEach(i => i.onchange = () => { hire.ciudad[i.dataset.hc] = i.value === '' ? null : Math.max(0, +i.value); if (hire.ciudad[i.dataset.hc] == null) delete hire.ciudad[i.dataset.hc]; viewSimulador(); });
+  document.querySelectorAll('input[data-hm]').forEach(i => i.onchange = () => { if (i.value === '') delete hire.manual[i.dataset.hm]; else hire.manual[i.dataset.hm] = Math.max(0, +i.value); viewSimulador(); });
   document.querySelectorAll('input[data-g]').forEach(i => i.onchange = () => { sim.perK[i.dataset.g] = +i.value; viewSimulador(); });
   document.querySelectorAll('input[data-a]').forEach(i => i.onchange = () => { sim.actOverride[i.dataset.a] = i.value === '' ? null : +i.value; viewSimulador(); });
-  $('#sDl').onclick = () => downloadCSV(`escenario_${c}_${target}.csv`, res, [['k', 'kitchen_id'], ['city', 'ciudad'], [r => r.platosBase?.toFixed(0), 'platos_base'], [r => (r.g * 100).toFixed(1), 'crecimiento_pct'], [r => r.proj?.toFixed(0), 'platos_proyectados'], ['reqBase', 'sugeridas_actual'], ['req', 'sugeridas_proyectadas'], ['aut', 'autorizada'], ['act', 'activa_simulada'], ['gap', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug']]);
+  $('#sDl').onclick = () => downloadCSV(`escenario_${c}_${target}.csv`, res, [['k', 'kitchen_id'], ['city', 'ciudad'], [r => r.platosBase?.toFixed(0), 'platos_base'], [r => (r.g * 100).toFixed(1), 'crecimiento_pct'], [r => r.proj?.toFixed(0), 'platos_proyectados'], ['reqBase', 'sugeridas_actual'], ['req', 'sugeridas_proyectadas'], ['aut', 'autorizada'], ['act', 'activa_simulada'], ['gap', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug'], ['faltan', 'faltan'], [r => r.umbral?.toFixed(0), 'umbral_ciudad'], [r => r.bajo ? 'Eficiencia primero' : (r.faltan > 0 ? 'Contratar' : ''), 'prioridad'], ['asg', 'contratar_asignadas'], ['faltanTras', 'faltan_tras'], [r => r.costoH?.toFixed(0), 'costo_mensual']]);
   bindSubtabs();
 }
 
@@ -603,6 +692,7 @@ function viewMetodologia() {
       <div class="f"><label>Peso del tiempo por marca (%)</label><input type="number" id="p_peso" min="0" max="100" step="25" value="${p.tiempos?.peso_pct ?? 100}"></div>
       <div class="f"><label>Meses para calibrar</label><input type="number" id="p_cm" min="2" max="12" value="${p.calib_meses}"></div>
       <div class="f"><label>Tolerancia “adecuada” (personas)</label><input type="number" id="pTol" min="0" max="3" value="${S.params.tolerancia}"></div>
+      <div class="f"><label>Umbral de platos/persona (% de la mediana de la ciudad) <span class="hint">bajo este nivel: “eficiencia primero”</span></label><input type="number" id="pUmb" min="0" max="150" step="5" value="${Math.round(umbralPct() * 100)}"></div>
 ${(() => { const cc = costoPersona('COL'); return cc ? `<div class="f"><label>Salario mensual por persona, Colombia (COP) <span class="hint">vacío = salario mínimo ($ ${Math.round(D.models.costos.COL.salario_base).toLocaleString('es-CO')})</span></label><input type="number" id="pCosto" min="0" step="1000" value="${cc.override ? cc.sal : ''}" placeholder="${D.models.costos.COL.salario_base}"></div>` : ''; })()}
 
     </div>
@@ -669,6 +759,7 @@ Productividad        = Σ platos del mes (proyectados en mes en curso) / Σ plan
   $('#p_peso').onchange = e => { p.tiempos = Object.assign({}, p.tiempos, { peso_pct: Math.max(0, Math.min(100, +e.target.value)) }); calibrate(); viewMetodologia(); };
   document.querySelectorAll('select[data-mc]').forEach(sel => sel.onchange = () => { S.params.modelo[sel.dataset.mc] = sel.value; });
   $('#pTol').onchange = e => { S.params.tolerancia = Math.max(0, +e.target.value); };
+  $('#pUmb').onchange = e => { S.params.umbralPct = Math.max(0, +e.target.value); };
   if ($('#pCosto')) $('#pCosto').onchange = e => { const v = +e.target.value; S.params.costoMes.COL = v > 0 ? v : null; };
   const setU = (id, key) => { $(id).onchange = e => { S.params.umbral[key] = Math.max(0, +e.target.value) / 100; }; };
   setU('#uBr', 'brecha'); setU('#uCo', 'cobOk'); setU('#uCw', 'cobWarn');
@@ -1007,7 +1098,7 @@ function anCocina() {
   chartPersonal($('#kP'), k.country, ms, ev); chartPlatos($('#kV'), k.country, ms, ev); chartProd($('#kR'), k.country, ms, ev); 
 }
 // ================================================================== v2 · Planeación de planta
-const CSV_COLS = [['c', 'pais'], ['m', 'mes'], ['k', 'kitchen_id'], ['city', 'ciudad'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug'], [r => r.cob?.toFixed(3), 'cobertura'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], [r => r.factorMix?.toFixed(3), 'factor_complejidad'], [r => r.platosModelo?.toFixed(0), 'platos_modelo'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona_mes'], [r => r.prodDia?.toFixed(2), 'platos_persona_dia'], [r => r.ifv?.toFixed(4), 'if'], [r => r.ot?.toFixed(4), 'on_time_wts'], ['extras_falta', 'horas_extra_falta_personal'], ['porContratar', 'personas_por_contratar'], ['sinAutorizar', 'personas_sin_autorizar'], [r => r.costoMes?.toFixed(0), 'costo_mensual_contratar'], ['estado', 'estado']];
+const CSV_COLS = [['c', 'pais'], ['m', 'mes'], ['k', 'kitchen_id'], ['city', 'ciudad'], ['aut', 'autorizada'], ['act', 'activa'], ['req', 'sugerida'], ['gapAct', 'brecha_act_sug'], ['gapAut', 'brecha_aut_sug'], [r => r.cob?.toFixed(3), 'cobertura'], ['vac', 'vacantes'], ['retiros', 'retiros'], ['platos', 'platos'], [r => r.platosEq?.toFixed(0), 'platos_proyectados'], [r => r.factorMix?.toFixed(3), 'factor_complejidad'], [r => r.platosModelo?.toFixed(0), 'platos_modelo'], ['pedidos', 'pedidos'], [r => r.prodMes?.toFixed(1), 'platos_persona_mes'], [r => r.prodDia?.toFixed(2), 'platos_persona_dia'], [r => r.ifv?.toFixed(4), 'if'], [r => r.ot?.toFixed(4), 'on_time_wts'], ['extras_falta', 'horas_extra_falta_personal'], ['porContratar', 'personas_por_contratar'], [r => r.prodBase?.toFixed(0), 'platos_por_persona_base'], [r => r.umbral?.toFixed(0), 'umbral_ciudad'], ['prioridad', 'prioridad'], ['sinAutorizar', 'personas_sin_autorizar'], [r => r.costoMes?.toFixed(0), 'costo_mensual_contratar'], ['estado', 'estado']];
 const subtabs = (cur, items, attr) => `<div class="subtabs">${items.map(([k, t]) => `<a ${attr}="${k}" class="${cur === k ? 'on' : ''}">${t}</a>`).join('')}</div>`;
 const planTabs = () => subtabs(S.planTab, [['planta', 'Planta sugerida por cocina'], ['sim', 'Simulador de escenarios']], 'data-pt');
 const cfgTabs = () => subtabs(S.cfgTab, [['metodologia', 'Metodología'], ['calidad', 'Calidad de datos']], 'data-ct');
@@ -1131,7 +1222,7 @@ function totalRow(rows, cols, a) {
   const tot = k => { const v = rows.map(r => r[k]).filter(x => typeof x === 'number'); return v.length ? v.reduce((p, q) => p + q, 0) : null; };
   const cell = (k, i) => {
     if (i === 0) return 'TOTAL';
-    if (['k', 'city', 'c', 'estado', 'util', 'factorMix', 'pph'].includes(k)) return '';
+    if (['k', 'city', 'c', 'estado', 'util', 'factorMix', 'pph', 'prodBase', 'umbral', 'prioridad'].includes(k)) return '';
     if (k === 'gapAct' || k === 'gapAut') return sgn(tot(k));
     if (k === 'costoMes') return tot(k) == null ? '' : fmtCOP(tot(k));
     if (k === 'costoPorPersona') return a.porContratar ? fmtCOP(a.costoMes / a.porContratar) : '';
@@ -1139,7 +1230,7 @@ function totalRow(rows, cols, a) {
     if (k === 'prodMes') return fmt(a.prod);
     return fmt(tot(k));
   };
-  return `<tr class="tot">${cols.map((c, i) => `<td class="${i === 0 || ['k', 'city', 'c', 'estado'].includes(c[0]) ? 'l' : ''}">${cell(c[0], i)}</td>`).join('')}</tr>`;
+  return `<tr class="tot">${cols.map((c, i) => `<td class="${i === 0 || ['k', 'city', 'c', 'estado', 'prioridad'].includes(c[0]) ? 'l' : ''}">${cell(c[0], i)}</td>`).join('')}</tr>`;
 }
 function viewPlaneacion() {
   if (S.planTab === 'sim') { viewSimulador(); bindSubtabs(); return; }
@@ -1148,12 +1239,16 @@ function viewPlaneacion() {
   const m = S.month;
   const rows = rowsFor(c, m, S.city), a = aggregate(rows);
   const cp = costoPersona(c, null, m);
-  const COSTO_COLS = cp ? [['porContratar', 'Por contratar', r => r.porContratar == null ? '<span class="na">—</span>' : r.porContratar ? `<b>${fmt(r.porContratar)}</b>` : '0'],
-    ['sinAutorizar', 'Sin autorizar', r => r.sinAutorizar == null ? '<span class="na">—</span>' : fmt(r.sinAutorizar)],
-    ['costoPorPersona', 'Costo por persona', r => r.costoPorPersona == null ? '<span class="na">—</span>' : fmtCOP(r.costoPorPersona)],
-    ['costoMes', 'Costo mensual', r => r.costoMes == null ? '<span class="na">—</span>' : `<span title="${esc(`${fmt(r.porContratar)} persona(s) × ${fmtCOP(r.costoPorPersona)}`)}">${r.costoMes ? fmtCOP(r.costoMes) : '$ 0'}</span>`]] : [];
-  const base = c === 'ALL' ? [['c', 'País', r => `${FLAGS[r.c]} ${r.c}`], ...TBL_COLS] : TBL_COLS, ix = base.findIndex(x => x[0] === 'gapAut') + 1;
-  const cols = [...base.slice(0, ix), ...COSTO_COLS, ...base.slice(ix)];
+  const na = '<span class="na">—</span>';
+  const POR_COLS = [['porContratar', 'Por contratar', r => r.porContratar == null ? na : r.porContratar ? `<b>${fmt(r.porContratar)}</b>` : '0'],
+    ['sinAutorizar', 'Sin autorizar', r => r.sinAutorizar == null ? na : fmt(r.sinAutorizar)],
+    ['prodBase', 'Platos/pers.', r => r.prodBase == null ? na : `<span class="${r.bajoUmbral ? 'neg' : ''}" title="Platos de ${mlabel(r.mesBase)} ÷ personas activas">${fmt(r.prodBase)}</span>`],
+    ['umbral', 'Umbral ciudad', r => r.umbral == null ? na : fmt(r.umbral)],
+    ['prioridad', 'Prioridad', r => r.prioridad == null ? na : r.prioridad === 'Contratar' ? '<span class="chip st-deficit">Contratar</span>' : '<span class="chip st-exceso" title="Hace menos platos por persona que el umbral de su ciudad: revisar tiempos y eficiencia antes de contratar">Eficiencia primero</span>']];
+  const COSTO_COLS = cp ? [['costoPorPersona', 'Costo por persona', r => r.costoPorPersona == null ? na : fmtCOP(r.costoPorPersona)],
+    ['costoMes', 'Costo mensual', r => r.costoMes == null ? na : `<span title="${esc(`${fmt(r.porContratar)} persona(s) × ${fmtCOP(r.costoPorPersona)}`)}">${r.costoMes ? fmtCOP(r.costoMes) : '$ 0'}</span>`]] : [];
+  const base = (c === 'ALL' ? [['c', 'País', r => `${FLAGS[r.c]} ${r.c}`], ...TBL_COLS] : TBL_COLS).filter(x => x[0] !== 'prodMes'), ix = base.findIndex(x => x[0] === 'gapAut') + 1;
+  const cols = [...base.slice(0, ix), ...POR_COLS, ...COSTO_COLS, ...base.slice(ix)];
   $('#content').innerHTML = `${planTabs()}
   <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div class="note" style="font-size:12px">Sugerida de <b>${mlabel(m)}</b> calculada con los platos de <b>${mlabel(prevMonth(m))}</b>${isPartial(c, prevMonth(m)) ? ` (proyectados a mes completo con datos al ${D.meta.corte_ventas})` : ''}.${isFuture(c, m) ? ' Activa y autorizada: las vigentes hoy.' : ''} ${projNote(c, m)}</div></div>
   ${strip([
