@@ -261,7 +261,7 @@ function calc(r, model) {
   return o;
 }
 function rowsFor(country, month, city) {
-  return D.rows.filter(r => (country === 'ALL' || r.c === country) && r.m === month && (!city || r.city === city))
+  return D.rows.filter(r => (country === 'ALL' || r.c === country) && r.m === month && inCity(r.city, city))
     .map(r => calc(r)).filter(r => !(S.params.sinCP && r.isCP && r.platos == null && r.act == null && r.aut == null));
 }
 function kitchenRows(o) { return o.filter(r => !r.isCP && !r.isPF); }
@@ -323,6 +323,8 @@ function defaultMonth(country) {
   const ms = months(country).filter(m => D.rows.some(r => r.c === country && r.m === m && r.act != null && !r.futuro));
   return ms.length ? ms[ms.length - 1] : months(country).slice(-1)[0];
 }
+/** Filtro de ciudad múltiple: S.city = '' (todas) o ciudades unidas por '|'. */
+const inCity = (city, sel) => !sel || sel.split('|').includes(city);
 function cities(country) { return [...new Set(D.kitchens.filter(k => country === 'ALL' || k.country === country).map(k => k.city))].sort(); }
 const isPartial = (country, m) => D.rows.some(r => (country === 'ALL' || r.c === country) && r.m === m && r.parcial);
 
@@ -339,9 +341,10 @@ function renderFilters(opts) {
     const ms = months(CC).slice().reverse();
     h += `<div class="f"><label>Mes</label><select id="fMonth">${ms.map(m => `<option value="${m}" ${S.month === m ? 'selected' : ''}>${mlabel(m)}${isPartial(CC, m) ? ' (parcial)' : isFuture(CC, m) ? ' (planeación)' : ''}</option>`).join('')}</select></div>`;
   }
-  if (opts.city) h += `<div class="f"><label>Ciudad</label><select id="fCity"><option value="">Todas</option>${cities(CC).map(c => `<option ${S.city === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>`;
+  if (opts.city) { const sel = S.city ? S.city.split('|') : [], cs = cities(CC);
+    h += `<div class="f"><label>Ciudad</label><details class="msel" id="fCity"><summary>${sel.length === 0 ? 'Todas' : sel.length <= 2 ? esc(sel.join(', ')) : sel.length + ' ciudades'}</summary><div class="msel-box"><a class="msel-all">Todas</a>${cs.map(c => `<label><input type="checkbox" value="${esc(c)}" ${sel.includes(c) ? 'checked' : ''}> ${esc(c)}</label>`).join('')}</div></details></div>`; }
   if (opts.kitchen) {
-    const ks = D.kitchens.filter(k => k.country === S.country && (!S.city || k.city === S.city) && D.rows.some(r => r.k === k.id)).sort((a, b) => a.id.localeCompare(b.id));
+    const ks = D.kitchens.filter(k => k.country === S.country && inCity(k.city, S.city) && D.rows.some(r => r.k === k.id)).sort((a, b) => a.id.localeCompare(b.id));
     if (!ks.find(k => k.id === S.kitchen)) S.kitchen = ks[0]?.id;
     h += `<div class="f"><label>Cocina</label><select id="fKitchen">${ks.map(k => `<option value="${esc(k.id)}" ${S.kitchen === k.id ? 'selected' : ''}>${esc(k.id)}</option>`).join('')}</select></div>`;
   }
@@ -349,7 +352,12 @@ function renderFilters(opts) {
   $('#fCountry')?.addEventListener('change', e => { S.country = e.target.value; S.city = ''; S.month = defaultMonth(S.country); S.kitchen = null; render(); });
   $('#fRc')?.addEventListener('change', e => { S.rc = e.target.value; S.city = ''; if (S.rc !== 'ALL') S.country = S.rc; if (!months(S.rc).includes(S.month)) S.month = defaultMonth(S.rc); render(); });
   $('#fMonth')?.addEventListener('change', e => { S.month = e.target.value; render(); });
-  $('#fCity')?.addEventListener('change', e => { S.city = e.target.value; S.kitchen = null; render(); });
+  const fc = $('#fCity');
+  if (fc) {
+    fc.querySelectorAll('input').forEach(i => i.onchange = () => { S.city = [...fc.querySelectorAll('input:checked')].map(x => x.value).join('|'); S.kitchen = null; S._cityOpen = true; render(); });
+    fc.querySelector('.msel-all').onclick = () => { S.city = ''; S.kitchen = null; S._cityOpen = true; render(); };
+    if (S._cityOpen) { fc.open = true; S._cityOpen = false; }
+  }
   $('#fKitchen')?.addEventListener('change', e => { S.kitchen = e.target.value; render(); });
 }
 
@@ -458,7 +466,7 @@ function viewSimulador() {
   const c = S.country, base = S.month, sim = S.sim;
   const model = sim.model ? D.models.models.find(m => m.id === sim.model) : modelFor(c);
   const target = addMonths(base, sim.months);
-  const rowsAll = kitchenRows(rowsFor(c, base, null)).filter(r => r.platos), rows = S.city ? rowsAll.filter(r => r.city === S.city) : rowsAll;
+  const rowsAll = kitchenRows(rowsFor(c, base, null)).filter(r => r.platos), rows = rowsAll.filter(r => inCity(r.city, S.city));
   const mkRes = r => {
     const g = sim.perK[r.k] != null ? sim.perK[r.k] / 100 : sim.growth / 100;
     const proj = r.platosEq * (1 + g);
@@ -467,7 +475,7 @@ function viewSimulador() {
     return { k: r.k, city: r.city, platosBase: r.platosEq, g, proj, reqBase: r.reqModelo ?? r.req, req, act, aut: r.aut,
       gap: act != null ? act - req : null, gapAut: r.aut != null ? r.aut - req : null, prod: act ? proj / act : null, prodBase: r.prodMes, c: r.c };
   };
-  const resAll = rowsAll.map(mkRes), res = S.city ? resAll.filter(r => r.city === S.city) : resAll;
+  const resAll = rowsAll.map(mkRes), res = resAll.filter(r => inCity(r.city, S.city));
   // ---- Contratación: asignación por ciudad o país (déficit y luego productividad; bajo umbral = eficiencia primero)
   const hire = sim.hire, hm = hire.manual;
   const umb = umbralesCiudad(resAll.filter(r => r.act > 0 && r.proj > 0).map(r => ({ city: r.city, prod: r.proj / r.act })));
@@ -925,7 +933,7 @@ function viewResumen() {
   const rows = rowsFor(c, m, S.city), a = aggregate(rows), p = aggregate(rowsFor(c, prevMonth(m), S.city));
   const kit = kitchenRows(rows);
   const nDefK = kit.filter(r => r.gapAct < 0).length, nExcK = kit.filter(r => r.gapAct > 0).length;
-  const scope = S.city ? S.city : COUNTRIES[c];
+  const scope = S.city ? S.city.split('|').join(', ') : COUNTRIES[c];
   // respuesta principal
   const verdict = a.gapAct == null ? 'Sin datos de planta activa para el periodo.'
     : `${isFuture(c, m) ? `Para ${mlabel(m)}, con los platos de ${mlabel(prevMonth(m))}, en` : 'En'} ${esc(scope)} faltan <b class="hl-def">${fmt(Math.abs(a.defBruto))} personas</b> en ${nDefK} cocinas y sobran <b class="hl-exc">${fmt(a.excBruto)}</b> en ${nExcK}. ${a.gapAct < 0 ? `El déficit neto es de <b>${fmt(Math.abs(a.gapAct))}</b> (${pct(Math.abs(a.gapPct), 0)} de la sugerida).` : `En neto hay <b>${fmt(a.gapAct)}</b> personas por encima de la sugerida, pero el déficit por cocina no se compensa solo: requiere redistribuir.`}`;
@@ -1320,7 +1328,7 @@ function render() {
   renderSbCountry();
   const mc = S.view === 'resumen' ? S.rc : S.view === 'planeacion' && S.planTab === 'planta' ? (S.country) : S.country;
   if (!S.month || !months(mc).includes(S.month)) S.month = defaultMonth(mc);
-  if (S.city && !cities(mc).includes(S.city)) S.city = '';
+  if (S.city) { const ok = S.city.split('|').filter(x => cities(mc).includes(x)); S.city = ok.join('|'); }
   $('#viewTitle').textContent = TITLES[S.view];
   const sub = {
     resumen: () => `${COUNTRIES[S.rc]}${S.kitchen ? ' · ' + S.aCity + ' · ' + S.kitchen : S.aCity ? ' · ' + S.aCity : ''} · ${mlabel(S.month)}`,
