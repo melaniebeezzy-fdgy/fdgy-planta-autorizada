@@ -94,3 +94,10 @@ En la tabla de Planeación cada cocina puede desplegar la sugerida en 14 franjas
 - Cálculo (`sugFranjas` en `app.js`): platos por día de la franja = platos ÷ días con venta, ponderados por el mix de marcas de la cocina. Horas de la franja = carga fija mensual ÷ días del mes ÷ 2 + pendiente × platos/día. Personas de la franja = sugerida × horas de la franja ÷ promedio de horas de las 14 franjas. Así el promedio simple de las 14 franjas es la sugerida (incluye el mínimo de 5 y la regla de no bajar de la ventana de 6 meses).
 - Outliers: franjas a ±`franja_outlier_pct` (20 %) o más de la sugerida; pico en rojo y valle en azul.
 - No es una planeación de turnos: no considera traslapes ni horarios de entrada/salida; muestra dónde se concentra la demanda.
+
+## Costo de cubrir el déficit (dic-2026, Colombia)
+Planeación muestra por cocina **Por contratar** (Sugerida − Activa si es positiva), **Sin autorizar** (las que superan las vacantes ya autorizadas, Autorizada − Activa) y **Costo mensual** = Por contratar × costo mensual por persona. Hoy solo Colombia (`costos.COL` en `config/capacity_models.json`).
+
+- Costo por persona a salario mínimo 2026: salario $1.750.905 + auxilio de transporte $249.095 (Decretos 1469 y 1470 de 2025) + cargas de ley: cesantías 8,33 %, intereses 1 %, prima 8,33 % (sobre salario + auxilio), vacaciones 4,17 %, pensión 12 %, ARL riesgo I 0,522 % y caja de compensación 4 % (sobre salario). Empresa exonerada de salud, SENA e ICBF (salarios < 10 SMMLV). Resultado ≈ $2,72 M por persona al mes. No incluye dotación, bonos ni horas extra.
+- El dato real se escribe en Metodología (parámetro "Costo mensual por persona, Colombia") o en `costos.COL.salario_base`. Los porcentajes de ARL (clase de riesgo) y caja son supuestos a confirmar con People/Nómina.
+- El total suma solo los déficits; no netea los excesos de otras cocinas (redistribuir es una alternativa a contratar).

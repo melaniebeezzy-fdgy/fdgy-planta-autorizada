@@ -18,7 +18,10 @@
         "min_personas": 5,
         "ventana_sin_bajar_meses": 6,
         "franja_outlier_pct": 20,
-        "carga_fija": { "personas_min_piso": 1, "_doc": "En los países con horario de operación cargado, la carga fija a de cada cocina = horas abiertas por semana × días del mes ÷ 7 × personas_min_piso (por estación). 1 persona en piso es lo que implica la carga fija estimada en Colombia y México." },
+        "carga_fija": {
+          "personas_min_piso": 1,
+          "_doc": "En los países con horario de operación cargado, la carga fija a de cada cocina = horas abiertas por semana × días del mes ÷ 7 × personas_min_piso (por estación). 1 persona en piso es lo que implica la carga fija estimada en Colombia y México."
+        },
         "buffer_pct": 0,
         "calib_meses": 6,
         "platos_min_calib": 1500,
@@ -148,5 +151,58 @@
       0.95,
       1.05
     ]
+  },
+  "costos": {
+    "_doc": "Costo mensual de contratar una persona más (para estimar lo que cuesta cubrir el déficit). Por ahora Colombia, a salario mínimo; el costo real se reemplaza desde Metodología o editando salario_base. Cargas de ley para salarios < 10 SMMLV (empresa exonerada de salud, SENA e ICBF, art. 114-1 ET). Dotación y otros costos no incluidos.",
+    "COL": {
+      "moneda": "COP",
+      "salario_base": 1750905,
+      "auxilio_transporte": 249095,
+      "fuente": "Decretos 1469 y 1470 de 2025 (SMMLV y auxilio de transporte 2026)",
+      "componentes": [
+        {
+          "id": "cesantias",
+          "label": "Cesantías",
+          "pct": 8.33,
+          "base": "salario+auxilio"
+        },
+        {
+          "id": "int_cesantias",
+          "label": "Intereses sobre cesantías",
+          "pct": 1.0,
+          "base": "salario+auxilio"
+        },
+        {
+          "id": "prima",
+          "label": "Prima de servicios",
+          "pct": 8.33,
+          "base": "salario+auxilio"
+        },
+        {
+          "id": "vacaciones",
+          "label": "Vacaciones",
+          "pct": 4.17,
+          "base": "salario"
+        },
+        {
+          "id": "pension",
+          "label": "Pensión (empleador)",
+          "pct": 12.0,
+          "base": "salario"
+        },
+        {
+          "id": "arl",
+          "label": "ARL (riesgo I)",
+          "pct": 0.522,
+          "base": "salario"
+        },
+        {
+          "id": "caja",
+          "label": "Caja de compensación",
+          "pct": 4.0,
+          "base": "salario"
+        }
+      ]
+    }
   }
 }
