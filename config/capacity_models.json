@@ -16,6 +16,7 @@
         "alimentacion_h_turno": 1,
         "dias_semana": 6,
         "min_personas": 5,
+        "ventana_sin_bajar_meses": 6,
         "carga_fija": { "personas_min_piso": 1, "_doc": "En los países con horario de operación cargado, la carga fija a de cada cocina = horas abiertas por semana × días del mes ÷ 7 × personas_min_piso (por estación). 1 persona en piso es lo que implica la carga fija estimada en Colombia y México." },
         "buffer_pct": 0,
         "calib_meses": 6,

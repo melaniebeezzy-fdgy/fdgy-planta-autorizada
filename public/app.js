@@ -146,6 +146,16 @@ function requerido(platosMes, model, country, month, kid) {
 const platosMes = r => r.platos == null ? null : (r.parcial ? r.platos / r.dias_trans * r.dias_mes : r.platos);
 let IDX = new Map();   // kitchen|mes -> fila cruda
 const isFuture = (c, m) => D.rows.some(r => (c === 'ALL' || r.c === c) && r.m === m && r.futuro);
+/** Sugerida pura del modelo (sin regla de estabilidad) para una fila cocina-mes. */
+function reqModeloDe(r, model) {
+  const k = K[r.k] || {};
+  if (k.tipo === 'CP' || k.type === 'PRODUCTION_CENTER') return null;
+  const b = IDX.get(r.k + '|' + prevMonth(r.m)); if (!b) return null;
+  const pb = platosMes(b);
+  if (k.status !== 'ACTIVE' || (pb ?? 0) < (P3().platos_min_operacion ?? 0)) return null;
+  const mdl = model || modelFor(r.c);
+  return requerido(mdl.type === 'horas' ? pb * mixMult(b) : pb, mdl, r.c, r.m, r.k);
+}
 /** Enriquecer una fila (cocina-mes) con métricas calculadas. */
 function calc(r, model) {
   const k = K[r.k] || {};
@@ -166,7 +176,16 @@ function calc(r, model) {
   o.factorMix = base && base.platos_pond != null && base.platos ? base.platos_pond / base.platos : null;
   // platos que usa el modelo de horas: mes base, proyectado a mes completo y ponderado por el tiempo estándar de cada marca
   o.platosModelo = o.platosBase == null ? null : o.platosBase * mixMult(base);
-  o.req = (o.isCP || o.isPF || o.sinOperacion) ? null : requerido(mdl.type === 'horas' ? o.platosModelo : o.platosBase, mdl, r.c, r.m, r.k);
+  o.reqModelo = (o.isCP || o.isPF || o.sinOperacion) ? null : requerido(mdl.type === 'horas' ? o.platosModelo : o.platosBase, mdl, r.c, r.m, r.k);
+  // Regla de estabilidad: la sugerida no baja respecto a lo sugerido en los últimos N meses (máx. de la ventana)
+  o.req = o.reqModelo;
+  const vent = P3().ventana_sin_bajar_meses ?? 0;
+  if (o.reqModelo != null && vent > 1) {
+    for (let i = 1; i < vent; i++) {
+      const prev = IDX.get(r.k + '|' + addMonths(r.m, -i)); if (!prev) continue;
+      const v = reqModeloDe(prev, mdl); if (v != null && v > o.req) { o.req = v; o.reqPisoMes = addMonths(r.m, -i); }
+    }
+  }
   o.hpReal = horasProdReales(r);
   o.hpReq = (o.isCP || o.isPF || o.sinOperacion) ? null : horasReq(o.platosModelo, r.c, r.k, r.m);
   // horas que pide el modelo para el volumen del PROPIO mes (diagnóstico de eficiencia, no planta)
@@ -393,7 +412,7 @@ function viewSimulador() {
     const proj = r.platosEq * (1 + g);
     const req = requerido(model.type === 'horas' ? proj * mixMult(r) : proj, model, c, target, r.k);
     const act = sim.actOverride[r.k] != null ? sim.actOverride[r.k] : r.act;
-    return { k: r.k, city: r.city, platosBase: r.platosEq, g, proj, reqBase: r.req, req, act, aut: r.aut,
+    return { k: r.k, city: r.city, platosBase: r.platosEq, g, proj, reqBase: r.reqModelo ?? r.req, req, act, aut: r.aut,
       gap: act != null ? act - req : null, gapAut: r.aut != null ? r.aut - req : null, prod: act ? proj / act : null, prodBase: r.prodMes };
   });
   const T = f => sumN(res, f);
@@ -491,6 +510,7 @@ function viewMetodologia() {
           <li><b>Aprendemos de las cocinas que operan bien.</b> Con los últimos ${p.calib_meses} meses vemos cuántas horas productivas necesitan las cocinas con buena calidad (IF por encima de la mediana) y sin presión de horas extra por falta de personal. Así el estándar refleja una cocina sana, no el promedio.</li>
           <li><b>Ponderamos los platos por lo que tarda cada marca.</b> Cada plato se convierte en <i>platos estándar</i> según el tiempo de cocción y empaque de su marca (ver «¿Por qué no todos los platos pesan igual?»).</li>
           <li><b>Calculamos las horas que necesita cada cocina por su volumen.</b> Toda cocina necesita unas horas fijas (jefe, segundo, apertura, cierre) más unas horas por cada plato estándar. Por eso las cocinas grandes son más eficientes por plato que las pequeñas.</li>
+          <li><b>La sugerida no baja de un mes a otro dentro de una ventana de ${p.ventana_sin_bajar_meses ?? 6} meses.</b> Si en alguno de los últimos ${p.ventana_sin_bajar_meses ?? 6} meses (incluido el mes que se planea) el modelo sugirió 5 personas para una cocina, ese mes no puede sugerir 4: se mantiene el máximo de la ventana. Así la planta solo baja cuando la demanda lleva ${p.ventana_sin_bajar_meses ?? 6} meses sin exigirla. La cocina muestra el cálculo puro del modelo como referencia.</li>
           <li><b>Usamos el mes anterior para planear el siguiente.</b> La planta de un mes se calcula con los platos del mes anterior: octubre explica la planta de noviembre y noviembre la de diciembre. Mientras el mes base no cierra, sus platos se proyectan a mes completo; el mes siguiente aparece en el aplicativo como <i>planeación</i>, con la planta activa y autorizada vigentes hoy.</li>
           <li><b>Convertimos horas en personas.</b> Dividimos esas horas entre lo que aporta una persona al mes según la jornada legal de su país, también sin los 30 minutos no productivos: hoy unas <b>${fmt(hppM, 0)} h en México</b> (48 h/semana) y <b>${fmt(hppC, 0)} h en Colombia</b> (42 h/semana desde julio 2026). Se redondea y ninguna cocina queda con menos de ${p.min_personas} personas. Las cocinas inactivas o con menos de ${fmt(p.platos_min_operacion)} platos en el mes no reciben sugerida (no tienen operación real).</li>
         </ol>

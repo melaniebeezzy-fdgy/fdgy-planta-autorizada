@@ -83,3 +83,6 @@ Perú tiene pocas cocinas (5) y la regresión `horas = a + b × platos` daba una
 * El mínimo de 5 personas por cocina se mantiene.
 * En la calibración vigente (6 meses): b ≈ 0,085 h/plato (Colombia 0,099) y R² 0,88, frente a 0,78 con el ajuste anterior.
 * La sugerida por equipo de San Isidro usa la carga fija de cada estación (horario de cocina y de sushi) más b × los platos ponderados de cada equipo; la sugerida de la cocina completa se reparte en proporción a esas horas.
+
+## Estabilidad de la sugerida (dic-2026)
+La sugerida de un mes no baja respecto a lo sugerido en los últimos `ventana_sin_bajar_meses` (6) meses, incluido el mes que se planea: sugerida = máx(modelo del mes, modelo de cada uno de los 5 meses anteriores de la misma cocina). Así, si en la ventana se sugirieron 5 personas, no se baja a 4. `calc()` conserva el cálculo puro en `reqModelo`; el simulador compara contra ese valor. Parámetro en `config/capacity_models.json`.
