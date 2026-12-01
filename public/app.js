@@ -399,7 +399,7 @@ function rankBars(rows, key, color, n = 8) {
 
 // ------------------------------------------------------------------ vista: país
 const TBL_COLS = [
-  ['k', 'Cocina', r => `<b>${esc(r.k)}</b>${r.isPF ? ' <span class="chip st-proy" title="Punto físico: sugerida = modelo de cocina + ' + r.cajeros + ' cajeros">PF</span>' : ''}`], ['city', 'Ciudad'],
+  ['k', 'Cocina', r => `<b>${esc(r.k)}</b>${r.isPF ? ' <span class="chip st-proy" title="Punto físico: sugerida = modelo de cocina' + (r.cajeros ? ' + ' + r.cajeros + ' cajeros' : ' (sin cajeros, por validar)') + '">PF</span>' : ''}`], ['city', 'Ciudad'],
   ['aut', 'Autorizada'], ['act', 'Activa'], ['req', 'Sugerida'],
   ['gapAct', 'Act − Sug', r => `<span class="${r.gapAct < 0 ? 'neg' : r.gapAct > 0 ? '' : 'pos'}">${sgn(r.gapAct)}</span>`],
   ['gapAut', 'Aut − Sug', r => sgn(r.gapAut)], ['cob', 'Cobertura', r => pct(r.cob, 0)],
@@ -623,7 +623,7 @@ function viewMetodologia() {
         </ul>
         <p>${tmEj}La suma de los platos estándar de todas sus marcas es la carga de la cocina: más que sus platos reales si vende marcas lentas y menos si vende marcas rápidas.</p>
         <h4>¿Qué se incluye?</h4>
-        <p><b>Cocinas de delivery</b>, <b>puntos físicos</b> y <b>centros de producción</b>. En los puntos físicos la sugerida es el modelo de cocina + 2 cajeros fijos (rol distinto a cocina; parámetro <code>cajeros_punto_fisico</code>). Cinnabon y eventos quedan fuera, según el Maestro de KPIs. Los centros de producción muestran su planta pero no tienen sugerida, porque no venden platos.</p>
+        <p><b>Cocinas de delivery</b>, <b>puntos físicos</b> y <b>centros de producción</b>. En los puntos físicos la sugerida es el modelo de cocina; los cajeros (rol distinto a cocina) quedan en 0 mientras se valida cuántos corresponden (parámetro <code>cajeros_punto_fisico</code>). Cinnabon y eventos quedan fuera, según el Maestro de KPIs. Los centros de producción muestran su planta pero no tienen sugerida, porque no venden platos.</p>
       </div>
       <div>
         <h4>¿Cómo se obtiene la planta sugerida? En 6 pasos</h4>
