@@ -146,14 +146,20 @@ function requerido(platosMes, model, country, month, kid) {
 const platosMes = r => r.platos == null ? null : (r.parcial ? r.platos / r.dias_trans * r.dias_mes : r.platos);
 let IDX = new Map();   // kitchen|mes -> fila cruda
 const isFuture = (c, m) => D.rows.some(r => (c === 'ALL' || r.c === c) && r.m === m && r.futuro);
-/** Costo mensual de una persona más (país con costos cargados: hoy COL). Se puede reemplazar con el dato real desde Metodología. */
+/** Costo mensual de una persona más (país con costos cargados: hoy COL): salario + auxilio + recargos nocturno y dominical/festivo (según las horas
+ *  que la cocina trabaja de noche y en domingo/festivo) + cargas de ley sobre todo eso. El salario real se puede escribir en Metodología. */
 const fmtCOP = v => v == null ? '<span class="na">—</span>' : '$ ' + Math.round(v).toLocaleString('es-CO');
-function costoPersona(country) {
+function costoPersona(country, kid, month) {
   const c = D.models?.costos?.[country]; if (!c) return null;
-  const sal = c.salario_base, aux = c.auxilio_transporte || 0;
-  const det = c.componentes.map(k => ({ label: k.label, pct: k.pct, v: (k.base === 'salario' ? sal : sal + aux) * k.pct / 100 }));
-  const cargas = det.reduce((p, q) => p + q.v, 0), calculado = sal + aux + cargas, ov = S.params.costoMes?.[country];
-  return { moneda: c.moneda, sal, aux, det, cargas, calculado, total: ov > 0 ? ov : calculado, override: ov > 0, fuente: c.fuente };
+  const ov = S.params.costoMes?.[country], sal = ov > 0 ? ov : c.salario_base, aux = sal <= 2 * c.smmlv ? (c.auxilio_transporte || 0) : 0;
+  const m = month || S.month || '2026-12-01';
+  const pctDom = [...c.recargo_dominical_festivo].sort((a, b) => a.desde.localeCompare(b.desde)).filter(x => x.desde <= m).pop()?.pct ?? c.recargo_dominical_festivo[0].pct;
+  const R0 = kid ? D.recargos?.[kid] : null, R = (R0 && R0.turnos >= c.min_turnos_cocina) ? R0 : D.recargos?._pais || { noche: 0, dom: 0 };
+  // las horas ordinarias de un mes (210 h con jornada de 42 h/sem) × valor de la hora = salario; el recargo es la fracción de esas horas × porcentaje
+  const rNoc = sal * R.noche * c.recargo_nocturno, rDom = sal * R.dom * pctDom, recargos = rNoc + rDom;
+  const det = c.componentes.map(k => ({ label: k.label, pct: k.pct, v: (k.base === 'salario' ? sal + (k.id === 'vacaciones' ? 0 : recargos) : sal + aux + recargos) * k.pct / 100 }));
+  const cargas = det.reduce((p, q) => p + q.v, 0), total = sal + aux + recargos + cargas;
+  return { moneda: c.moneda, sal, aux, rNoc, rDom, recargos, det, cargas, total, override: ov > 0, fuente: c.fuente, shareNoche: R.noche, shareDom: R.dom, pctDom, propia: R === R0 };
 }
 /** Sugerida pura del modelo (sin regla de estabilidad) para una fila cocina-mes. */
 function reqModeloDe(r, model) {
@@ -206,7 +212,7 @@ function calc(r, model) {
   o.gapAut = (o.aut != null && o.req != null) ? o.aut - o.req : null;
   o.gapActAut = (o.act != null && o.aut != null) ? o.act - o.aut : null;
   // Costo de cubrir el déficit: personas que faltan frente a la sugerida × costo mensual por persona (solo países con costos cargados)
-  const cp = costoPersona(r.c);
+  const cp = costoPersona(r.c, r.k, r.m);
   o.porContratar = (o.gapAct != null) ? Math.max(0, -o.gapAct) : null;
   o.sinAutorizar = (o.porContratar != null && o.aut != null && o.act != null) ? Math.max(0, o.porContratar - Math.max(0, o.aut - o.act)) : null;
   o.costoMes = (cp && o.porContratar != null) ? o.porContratar * cp.total : null;
@@ -597,7 +603,7 @@ function viewMetodologia() {
       <div class="f"><label>Peso del tiempo por marca (%)</label><input type="number" id="p_peso" min="0" max="100" step="25" value="${p.tiempos?.peso_pct ?? 100}"></div>
       <div class="f"><label>Meses para calibrar</label><input type="number" id="p_cm" min="2" max="12" value="${p.calib_meses}"></div>
       <div class="f"><label>Tolerancia “adecuada” (personas)</label><input type="number" id="pTol" min="0" max="3" value="${S.params.tolerancia}"></div>
-${(() => { const cc = costoPersona('COL'); return cc ? `<div class="f"><label>Costo mensual por persona, Colombia (COP) <span class="hint">vacío = calculado ($ ${Math.round(cc.calculado).toLocaleString('es-CO')})</span></label><input type="number" id="pCosto" min="0" step="1000" value="${cc.override ? cc.total : ''}" placeholder="${Math.round(cc.calculado)}"></div>` : ''; })()}
+${(() => { const cc = costoPersona('COL'); return cc ? `<div class="f"><label>Salario mensual por persona, Colombia (COP) <span class="hint">vacío = salario mínimo ($ ${Math.round(D.models.costos.COL.salario_base).toLocaleString('es-CO')})</span></label><input type="number" id="pCosto" min="0" step="1000" value="${cc.override ? cc.sal : ''}" placeholder="${D.models.costos.COL.salario_base}"></div>` : ''; })()}
 
     </div>
     <h3 style="font-size:12px;margin-top:12px">Umbrales de semáforo <span class="hint">solo colorean; no cambian cálculos</span></h3>
@@ -614,13 +620,17 @@ ${(() => { const cc = costoPersona('COL'); return cc ? `<div class="f"><label>Co
     <tbody>${Object.keys(COUNTRIES).map(c => { const k = cal[c]; return k ? `<tr><td class="l">${COUNTRIES[c]}</td><td class="l">${mlabel(k.meses[0])} – ${mlabel(k.meses.slice(-1)[0])}</td><td>${k.n} de ${k.nTotal}</td><td>${k.modo === 'horario' ? `<span title="Carga fija por horario de operación: horas abiertas × 1 persona en piso (promedio de las cocinas)">≈ ${fmt(k.a)} <small>por horario</small></span>` : fmt(k.a)}</td><td>${fmt(k.b, 4)}</td><td>${fmt(k.pph, 2)}</td><td><b>${fmt(k.r2, 2)}</b></td><td>${fmt(k.r2Simple, 2)}</td><td>${fmt(k.r2Pond, 2)}</td><td>${jornadaSemanal(c, defaultMonth(c))} h</td><td>${fmt(horasProdPersona(c, defaultMonth(c)), 1)}</td></tr>` : `<tr><td class="l">${COUNTRIES[c]}</td><td colspan="10" class="l muted">Sin datos suficientes para calibrar</td></tr>`; }).join('')}</tbody></table></div>
     <p class="note">${p._doc_jornada || ''} El benchmark usa las cocinas que operan bien (calidad y sin presión de horas extra), por lo que la planta sugerida refleja cómo trabaja una cocina sana, no el promedio.
     En los países con horario de operación cargado (hoy Perú) las horas fijas no se estiman: salen de las horas que cada cocina está abierta × 1 persona en piso por estación, y solo se estima la pendiente (b) como la mediana de las horas por plato de cada cocina-mes, para que ninguna cocina grande domine el ajuste. El R² compara qué tan bien explican las horas reales los platos simples y los platos estándar: un R² más alto con platos estándar indica que el tiempo por marca ayuda a explicar la carga de trabajo de ese país.</p></div>
-  ${(() => { const cc = costoPersona('COL'); if (!cc) return ''; const f0 = v => '$ ' + Math.round(v).toLocaleString('es-CO');
-    return `<div class="card"><h3>Costo de contratar una persona más · Colombia <span class="hint">${esc(cc.fuente)}</span></h3><div class="tbl-wrap"><table><thead><tr><th class="l">Concepto</th><th>% </th><th>COP / mes</th></tr></thead><tbody>
-    <tr><td class="l">Salario mínimo mensual</td><td></td><td>${f0(cc.sal)}</td></tr><tr><td class="l">Auxilio de transporte</td><td></td><td>${f0(cc.aux)}</td></tr>
+  ${(() => { const cc = costoPersona('COL', null, S.month); if (!cc) return ''; const f0 = v => '$ ' + Math.round(v).toLocaleString('es-CO'), pc = v => fmt(100 * v, 1) + ' %';
+    const nk = Object.keys(D.recargos || {}).filter(k => k !== '_pais').length;
+    return `<div class="card"><h3>Costo de contratar una persona más · Colombia <span class="hint">${esc(cc.fuente)}</span></h3><div class="tbl-wrap"><table><thead><tr><th class="l">Concepto</th><th>Base</th><th>COP / mes</th></tr></thead><tbody>
+    <tr><td class="l">${cc.override ? 'Salario mensual (dato real)' : 'Salario mínimo mensual'}</td><td></td><td>${f0(cc.sal)}</td></tr><tr><td class="l">Auxilio de transporte</td><td></td><td>${f0(cc.aux)}</td></tr>
+    <tr><td class="l">Recargo nocturno (19:00–06:00)</td><td>35 % × ${pc(cc.shareNoche)} de las horas</td><td>${f0(cc.rNoc)}</td></tr>
+    <tr><td class="l">Recargo dominical y festivo</td><td>${fmt(100 * cc.pctDom, 0)} % × ${pc(cc.shareDom)} de las horas</td><td>${f0(cc.rDom)}</td></tr>
     ${cc.det.map(x => `<tr><td class="l">${esc(x.label)}</td><td>${fmt(x.pct, 2)} %</td><td>${f0(x.v)}</td></tr>`).join('')}
-    <tr class="tot"><td class="l"><b>Costo mensual calculado por persona</b></td><td></td><td><b>${f0(cc.calculado)}</b></td></tr>
-    ${cc.override ? `<tr><td class="l"><b>Costo mensual usado (dato real)</b></td><td></td><td><b>${f0(cc.total)}</b></td></tr>` : ''}</tbody></table></div>
-    <p class="note">Costo de cubrir el déficit = personas que faltan frente a la sugerida (Sugerida − Activa, si es positiva) × costo mensual por persona. “Sin autorizar” = las que además superan las vacantes ya autorizadas (Autorizada − Activa) y requerirían nueva aprobación. Cargas de ley para salarios menores a 10 SMMLV (la empresa está exonerada de salud, SENA e ICBF); no incluye dotación, bonos ni horas extra. Cuando tengas el dato real, escríbelo en el parámetro de arriba o edita <span class="mono">costos.COL</span> en <span class="mono">config/capacity_models.json</span>.</p></div>`; })()}
+    <tr class="tot"><td class="l"><b>Costo mensual por persona (promedio Colombia)</b></td><td></td><td><b>${f0(cc.total)}</b></td></tr></tbody></table></div>
+    <p class="note">Costo de cubrir el déficit = personas que faltan frente a la sugerida (Sugerida − Activa, si es positiva) × costo mensual por persona de esa cocina. “Sin autorizar” = las que además superan las vacantes ya autorizadas (Autorizada − Activa) y requerirían nueva aprobación.
+    <b>Recargos:</b> según la Ley 2466 de 2025, la jornada nocturna va de 7 p. m. a 6 a. m. (recargo 35 %) y el trabajo en domingo o festivo se paga con 90 % de recargo desde julio de 2026 (100 % desde julio de 2027); si coinciden, se suman. El valor de la hora es el salario ÷ 210 (jornada de 42 h/semana), así que el recargo mensual = salario × % de horas × porcentaje. El % de horas de cada cocina sale de sus turnos reales en Avatar (${S.month ? 'últimos 3 meses completos' : ''}; ${nk} cocinas; una cocina con menos de ${D.models.costos.COL.min_turnos_cocina} turnos usa el promedio de Colombia). Las cargas de ley (todas menos vacaciones) también se calculan sobre los recargos. Cargas para salarios menores a 10 SMMLV (empresa exonerada de salud, SENA e ICBF); no incluye dotación, bonos ni horas extra.
+    Cuando tengas el salario real, escríbelo en el parámetro de arriba o edita <span class="mono">costos.COL.salario_base</span> en <span class="mono">config/capacity_models.json</span>.</p></div>`; })()}
   ${tiemposCard()}
   <div class="card"><h3>Otras fórmulas</h3><div class="formula">Platos del mes        = Σ unidades principales de pedidos Finalized (order_items)
 Mes en curso         = platos / días transcurridos × días del mes
@@ -1124,6 +1134,7 @@ function totalRow(rows, cols, a) {
     if (['k', 'city', 'c', 'estado', 'util', 'factorMix', 'pph'].includes(k)) return '';
     if (k === 'gapAct' || k === 'gapAut') return sgn(tot(k));
     if (k === 'costoMes') return tot(k) == null ? '' : fmtCOP(tot(k));
+    if (k === 'costoPorPersona') return a.porContratar ? fmtCOP(a.costoMes / a.porContratar) : '';
     if (k === 'cob') return pct(a.cob, 0);
     if (k === 'prodMes') return fmt(a.prod);
     return fmt(tot(k));
@@ -1136,9 +1147,10 @@ function viewPlaneacion() {
   renderFilters({ month: true, city: true, cc: c });
   const m = S.month;
   const rows = rowsFor(c, m, S.city), a = aggregate(rows);
-  const cp = costoPersona(c);
+  const cp = costoPersona(c, null, m);
   const COSTO_COLS = cp ? [['porContratar', 'Por contratar', r => r.porContratar == null ? '<span class="na">—</span>' : r.porContratar ? `<b>${fmt(r.porContratar)}</b>` : '0'],
     ['sinAutorizar', 'Sin autorizar', r => r.sinAutorizar == null ? '<span class="na">—</span>' : fmt(r.sinAutorizar)],
+    ['costoPorPersona', 'Costo por persona', r => r.costoPorPersona == null ? '<span class="na">—</span>' : fmtCOP(r.costoPorPersona)],
     ['costoMes', 'Costo mensual', r => r.costoMes == null ? '<span class="na">—</span>' : `<span title="${esc(`${fmt(r.porContratar)} persona(s) × ${fmtCOP(r.costoPorPersona)}`)}">${r.costoMes ? fmtCOP(r.costoMes) : '$ 0'}</span>`]] : [];
   const base = c === 'ALL' ? [['c', 'País', r => `${FLAGS[r.c]} ${r.c}`], ...TBL_COLS] : TBL_COLS, ix = base.findIndex(x => x[0] === 'gapAut') + 1;
   const cols = [...base.slice(0, ix), ...COSTO_COLS, ...base.slice(ix)];

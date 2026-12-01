@@ -153,7 +153,7 @@
     ]
   },
   "costos": {
-    "_doc": "Costo mensual de contratar una persona más (para estimar lo que cuesta cubrir el déficit). Por ahora Colombia, a salario mínimo; el costo real se reemplaza desde Metodología o editando salario_base. Cargas de ley para salarios < 10 SMMLV (empresa exonerada de salud, SENA e ICBF, art. 114-1 ET). Dotación y otros costos no incluidos.",
+    "_doc": "Costo mensual de contratar una persona más (para estimar lo que cuesta cubrir el déficit). Por ahora Colombia, a salario mínimo; el salario real se reemplaza desde Metodología o editando salario_base. Incluye auxilio de transporte (si el salario es ≤ 2 SMMLV), cargas de ley (empresa exonerada de salud, SENA e ICBF, art. 114-1 ET) y recargos nocturno (19:00–06:00, 35 %) y dominical/festivo (90 % desde jul-2026, 100 % desde jul-2027; Ley 2466 de 2025) según las horas que cada cocina trabaja de noche y en domingo/festivo. No incluye dotación ni horas extra.",
     "COL": {
       "moneda": "COP",
       "salario_base": 1750905,
@@ -202,7 +202,21 @@
           "pct": 4.0,
           "base": "salario"
         }
-      ]
+      ],
+      "smmlv": 1750905,
+      "horas_mes_ley": 210,
+      "recargo_nocturno": 0.35,
+      "recargo_dominical_festivo": [
+        {
+          "desde": "2026-07-01",
+          "pct": 0.9
+        },
+        {
+          "desde": "2027-07-01",
+          "pct": 1.0
+        }
+      ],
+      "min_turnos_cocina": 30
     }
   }
 }
