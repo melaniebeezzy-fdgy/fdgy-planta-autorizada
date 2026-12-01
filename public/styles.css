@@ -248,3 +248,7 @@ body.sb-hidden main{margin-left:0}
 
 .brand-logo{display:block;width:96px;height:auto;margin-bottom:4px}
 .brand-sub{font-size:11px;opacity:.7}
+.g3x{align-items:stretch}.g3x>.card{display:flex;flex-direction:column}
+.g3x>.card .chart-box{flex:1 1 auto;height:auto;min-height:200px}
+.grid>.card:has(>.chart-box),.grid>.card:has(>.chart-box.sm){display:flex;flex-direction:column}
+.grid>.card:has(>.chart-box) .chart-box{flex:1 1 auto;height:auto;min-height:200px}

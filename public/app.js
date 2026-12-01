@@ -770,8 +770,8 @@ function chartCalidad(el, c, ms, ev) {
 }
 const evoCards = (pre, withQual = false) => `<div class="g3x">
   <div class="card"><h3>Personal: activa vs sugerida <span class="hint">* mes proyectado</span></h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Sugerida', 1]])}<div class="chart-box sm"><canvas id="${pre}P"></canvas></div></div>
-  <div class="card"><h3>Platos terminados por mes <span class="hint">barra clara = proyección</span></h3><div class="chart-box sm" style="margin-top:22px"><canvas id="${pre}V"></canvas></div></div>
-  <div class="card"><h3>Productividad <span class="hint">platos / persona activa / mes</span></h3><div class="chart-box sm" style="margin-top:22px"><canvas id="${pre}R"></canvas></div></div>
+  <div class="card"><h3>Platos terminados por mes <span class="hint">barra clara = proyección</span></h3><div class="chart-box sm"><canvas id="${pre}V"></canvas></div></div>
+  <div class="card"><h3>Productividad <span class="hint">platos / persona activa / mes</span></h3><div class="chart-box sm"><canvas id="${pre}R"></canvas></div></div>
   </div>${withQual ? `<div class="card"><h3>Calidad operativa: IF y On Time <span class="hint">On Time = WTS (Rappi, Uber, DiDi); sin dato feb–may 2026</span></h3>${legend([['#156082', 'IF'], ['#0F9ED5', 'On Time (WTS)', 1]])}<div class="chart-box sm"><canvas id="${pre}Q"></canvas></div></div>` : ''}`;
 function drawEvo(pre, c, city, withQual = false) {
   const { ms, ev } = evo(c, city);
@@ -949,7 +949,7 @@ function anCocina() {
   <div class="card"><h3>Diagnóstico automático <span class="hint">generado con los datos del periodo</span></h3><div class="diag">${diagnostico(hist.find(h => h.m === S.month), prev, hist.filter(h => h.m <= S.month))}</div></div>
   <div class="grid g2">
     <div class="card"><h3>Personal por mes <span class="hint">* mes proyectado</span></h3>${legend([[C.aut, 'Autorizada'], [C.act, 'Activa'], [C.req, 'Sugerida', 1]])}<div class="chart-box sm"><canvas id="kP"></canvas></div></div>
-    <div class="card"><h3>Platos terminados por mes <span class="hint">barra clara = proyección</span></h3><div class="chart-box sm" style="margin-top:22px"><canvas id="kV"></canvas></div></div>
+    <div class="card"><h3>Platos terminados por mes <span class="hint">barra clara = proyección</span></h3><div class="chart-box sm"><canvas id="kV"></canvas></div></div>
   </div>
   <div class="grid g2">
     <div class="card"><h3>Productividad <span class="hint">platos / persona activa / mes</span></h3><div class="chart-box sm"><canvas id="kR"></canvas></div></div>
