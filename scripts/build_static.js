@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const { buildData } = require('../lib/build');
-const { TIEMPOS } = require('../lib/queries');
+const { TIEMPOS, FRANJA_CORTE_H } = require('../lib/queries');
 const ROOT = path.join(__dirname, '..');
 function csv(file) {
   const txt = fs.readFileSync(path.join(ROOT, 'data/raw', file), 'utf8').replace(/^﻿/, '').trim().split(/\r?\n/);
@@ -31,10 +31,10 @@ for (const l of mk.values()) {
 const raw = { kitchens: csv('kitchens.csv'), volumen: csv('volumen.csv'), if: csv('if.csv'), turnos: csv('turnos.csv'), canal: csv('canal.csv'),
   marca_c: [...mc.values()], marca_k, autorizada: csv('autorizada_avatar_col_per.csv'),
   activos: csv('avatar_activos.csv'), activos_split: csv('avatar_activos_split.csv'), retiros: csv('avatar_retiros.csv'),
-  platos_marca: csv('platos_marca.csv'), tiempos_marca: csv('tiempos_marca.csv') };
+  franjas: csv('franjas.csv'), platos_marca: csv('platos_marca.csv'), tiempos_marca: csv('tiempos_marca.csv') };
 const people = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/people.json'), 'utf8'));
 const models = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/capacity_models.json'), 'utf8'));
 const master = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/kitchen_master.json'), 'utf8'));
-const data = buildData(raw, people, models, corte, { origen: 'estatico', tiempos_cfg: TIEMPOS }, master);
+const data = buildData(raw, people, models, corte, { origen: 'estatico', tiempos_cfg: TIEMPOS, franja_corte_h: FRANJA_CORTE_H }, master);
 fs.writeFileSync(path.join(ROOT, 'public/data.json'), JSON.stringify(data));
 console.log('rows', data.rows.length, 'kitchens', data.kitchens.length, 'bytes', fs.statSync(path.join(ROOT, 'public/data.json')).size);

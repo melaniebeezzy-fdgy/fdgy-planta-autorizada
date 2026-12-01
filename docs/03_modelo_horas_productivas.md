@@ -86,3 +86,11 @@ Perú tiene pocas cocinas (5) y la regresión `horas = a + b × platos` daba una
 
 ## Estabilidad de la sugerida (dic-2026)
 La sugerida de un mes no baja respecto a lo sugerido en los últimos `ventana_sin_bajar_meses` (6) meses, incluido el mes que se planea: sugerida = máx(modelo del mes, modelo de cada uno de los 5 meses anteriores de la misma cocina). Así, si en la ventana se sugirieron 5 personas, no se baja a 4. `calc()` conserva el cálculo puro en `reqModelo`; el simulador compara contra ese valor. Parámetro en `config/capacity_models.json`.
+
+## Sugerida por día y franja (dic-2026)
+En la tabla de Planeación cada cocina puede desplegar la sugerida en 14 franjas (lun AM, lun PM … dom PM). AM = órdenes antes de las 15:00 (`FRANJA_CORTE_H` en `lib/queries.js`, igual al corte del `time_slot` del warehouse), PM = desde las 15:00.
+
+- Datos: consulta `franjas` (platos y nº de días con venta por día de semana × franja, por cocina y mes). Se guardan en `rows[].fr = {p[14], d[14]}`. El respaldo estático (`data/raw/franjas.csv`) solo trae oct y nov 2026; la API en vivo trae toda la ventana.
+- Cálculo (`sugFranjas` en `app.js`): platos por día de la franja = platos ÷ días con venta, ponderados por el mix de marcas de la cocina. Horas de la franja = carga fija mensual ÷ días del mes ÷ 2 + pendiente × platos/día. Personas de la franja = sugerida × horas de la franja ÷ promedio de horas de las 14 franjas. Así el promedio simple de las 14 franjas es la sugerida (incluye el mínimo de 5 y la regla de no bajar de la ventana de 6 meses).
+- Outliers: franjas a ±`franja_outlier_pct` (20 %) o más de la sugerida; pico en rojo y valle en azul.
+- No es una planeación de turnos: no considera traslapes ni horarios de entrada/salida; muestra dónde se concentra la demanda.

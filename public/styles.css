@@ -252,3 +252,23 @@ body.sb-hidden main{margin-left:0}
 .g3x>.card .chart-box{flex:1 1 auto;height:auto;min-height:200px}
 .grid>.card:has(>.chart-box),.grid>.card:has(>.chart-box.sm){display:flex;flex-direction:column}
 .grid>.card:has(>.chart-box) .chart-box{flex:1 1 auto;height:auto;min-height:200px}
+
+/* Detalle de la sugerida por día y franja */
+#tPlan tr.fdet>td{padding:0;background:#F8FBFD;border-bottom:2px solid var(--line)}
+#tPlan tr.fdet>td:first-child{position:static}
+.fr-wrap{position:sticky;left:0;width:fit-content;max-width:100%;padding:12px 16px 12px 18px;font-weight:400;text-align:left;white-space:normal}
+.fr-h{font-size:12px;color:var(--ink2);margin-bottom:8px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.fr-leg{margin-left:auto;font-size:11px;color:var(--ink2)}
+.fr-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 6px;vertical-align:-1px}
+.fr-leg i.hi{background:#F6D3CF}.fr-leg i.lo{background:#D3E8F7}
+.frg{display:grid;grid-template-columns:150px repeat(14,50px);gap:0;font-size:12px;text-align:center}
+.frg>div{padding:5px 2px;border-bottom:1px solid #E6EDF3}
+.frg .d{grid-column:span 2;font-weight:600;color:var(--navy2);border-left:1px solid #D6E0E9;padding-bottom:2px;border-bottom:0}
+.frg .s{font-size:10.5px;color:var(--ink2);padding-top:0}
+.frg .s.pm,.frg .c.pm{border-left:1px dashed #E1E8EE}
+.frg .lab{text-align:left;font-weight:600;color:var(--ink);padding-left:0;white-space:nowrap}
+.frg .c.v{font-weight:600;color:var(--navy2)}
+.frg .c.m{color:var(--ink2)}
+.frg .c.hi{background:#F6D3CF;color:#9A2B1F}.frg .c.lo{background:#D3E8F7;color:#0B5A8A}
+.fr-n{font-size:11px;color:var(--ink2);margin-top:8px;max-width:760px}
+#tPlan td .tg[data-fr]{margin-right:4px;width:auto}

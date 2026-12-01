@@ -351,7 +351,7 @@ function table(rows, id, cols = TBL_COLS, clickable = true, keepOrder = false) {
   <tbody>${sorted.map(r => `<tr class="${clickable ? 'click' : ''}" data-k="${esc(r.k)}">${cols.map(c => `<td class="${['k', 'city', 'estado'].includes(c[0]) ? 'l' : ''}">${c[2] ? c[2](r) : (typeof r[c[0]] === 'number' ? fmt(r[c[0]]) : (r[c[0]] ?? '<span class="na">—</span>'))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function bindTable(id, rerender) {
-  document.querySelectorAll(`#${id} th`).forEach(th => th.onclick = () => { const k = th.dataset.k; if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = 1; } rerender(); });
+  document.querySelectorAll(`#${id} > thead th`).forEach(th => th.onclick = () => { const k = th.dataset.k; if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = 1; } rerender(); });
   document.querySelectorAll(`#${id} tr.click`).forEach(tr => tr.onclick = () => openKitchen(tr.dataset.k));
 }
 // ------------------------------------------------------------------ vista: cocina
@@ -510,6 +510,7 @@ function viewMetodologia() {
           <li><b>Aprendemos de las cocinas que operan bien.</b> Con los últimos ${p.calib_meses} meses vemos cuántas horas productivas necesitan las cocinas con buena calidad (IF por encima de la mediana) y sin presión de horas extra por falta de personal. Así el estándar refleja una cocina sana, no el promedio.</li>
           <li><b>Ponderamos los platos por lo que tarda cada marca.</b> Cada plato se convierte en <i>platos estándar</i> según el tiempo de cocción y empaque de su marca (ver «¿Por qué no todos los platos pesan igual?»).</li>
           <li><b>Calculamos las horas que necesita cada cocina por su volumen.</b> Toda cocina necesita unas horas fijas (jefe, segundo, apertura, cierre) más unas horas por cada plato estándar. Por eso las cocinas grandes son más eficientes por plato que las pequeñas.</li>
+          <li><b>Detalle por día y franja.</b> En Planeación, el triángulo junto a la sugerida de cada cocina despliega cuántas personas pide cada franja (lunes AM, lunes PM, martes AM…). Se reparte la sugerida según los platos por día de cada franja en el mes base (AM = antes de las 15:00, PM = desde las 15:00), con la misma carga fija y pendiente del modelo de horas; el promedio de las 14 franjas es exactamente la sugerida. Se resaltan los picos y valles que se alejan ${P3().franja_outlier_pct ?? 20} % o más de ese promedio.</li>
           <li><b>La sugerida no baja de un mes a otro dentro de una ventana de ${p.ventana_sin_bajar_meses ?? 6} meses.</b> Si en alguno de los últimos ${p.ventana_sin_bajar_meses ?? 6} meses (incluido el mes que se planea) el modelo sugirió 5 personas para una cocina, ese mes no puede sugerir 4: se mantiene el máximo de la ventana. Así la planta solo baja cuando la demanda lleva ${p.ventana_sin_bajar_meses ?? 6} meses sin exigirla. La cocina muestra el cálculo puro del modelo como referencia.</li>
           <li><b>Usamos el mes anterior para planear el siguiente.</b> La planta de un mes se calcula con los platos del mes anterior: octubre explica la planta de noviembre y noviembre la de diciembre. Mientras el mes base no cierra, sus platos se proyectan a mes completo; el mes siguiente aparece en el aplicativo como <i>planeación</i>, con la planta activa y autorizada vigentes hoy.</li>
           <li><b>Convertimos horas en personas.</b> Dividimos esas horas entre lo que aporta una persona al mes según la jornada legal de su país, también sin los 30 minutos no productivos: hoy unas <b>${fmt(hppM, 0)} h en México</b> (48 h/semana) y <b>${fmt(hppC, 0)} h en Colombia</b> (42 h/semana desde julio 2026). Se redondea y ninguna cocina queda con menos de ${p.min_personas} personas. Las cocinas inactivas o con menos de ${fmt(p.platos_min_operacion)} platos en el mes no reciben sugerida (no tienen operación real).</li>
@@ -1032,6 +1033,63 @@ function splitRows(tableId, cols) {
     b.textContent = open ? '▾' : '▸'; tb.querySelectorAll(`tr[data-sub="${CSS.escape(k)}"]`).forEach(x => x.style.display = open ? '' : 'none');
   });
 }
+
+// ------------------------------------------------------------------ sugerida por día y franja (AM / PM)
+const DIAS_FR = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+/** Reparte la sugerida del mes en 14 franjas (7 días × AM/PM) según la demanda típica de cada una en el mes base.
+ *  Horas de la franja = carga fija diaria / 2 + pendiente × platos ponderados por día de esa franja (mismo modelo de horas).
+ *  Personas de la franja = sugerida × horas de la franja ÷ promedio de horas de las 14 franjas → su promedio simple es la sugerida. */
+function sugFranjas(r) {
+  if (r.req == null) return null;
+  const base = IDX.get(r.k + '|' + prevMonth(r.m)); if (!base?.fr) return null;
+  const cal = D.calib?.[r.c]; if (!cal) return null;
+  const mm = mixMult(base), a = cal.modo === 'horario' ? (aHorario(r.k, r.m) ?? cal.a) : cal.a, aSlot = a / diasDelMes(r.m) / 2;
+  const x = base.fr.p.map((p, i) => base.fr.d[i] ? p / base.fr.d[i] * mm : null);      // platos ponderados por día de esa franja
+  const h = x.map(v => v == null ? null : Math.max(0, aSlot + cal.b * v));
+  const ok = h.filter(v => v != null); if (ok.length < 4) return null;
+  const mean = ok.reduce((p, q) => p + q, 0) / ok.length; if (!(mean > 0)) return null;
+  const vals = h.map(v => v == null ? null : r.req * v / mean);
+  const thr = (P3().franja_outlier_pct ?? 20) / 100;
+  const flag = vals.map(v => v == null ? 0 : v >= r.req * (1 + thr) ? 1 : v <= r.req * (1 - thr) ? -1 : 0);
+  return { vals, x, flag, avg: vals.filter(v => v != null).reduce((p, q) => p + q, 0) / vals.filter(v => v != null).length, base: base.m, thr: thr * 100 };
+}
+S.expandFr = new Set();
+function franjaHtml(r, f) {
+  const f1 = v => v == null ? '<span class="na">—</span>' : fmt(v, 1);
+  const cell = (i, v, cls = '') => `<div class="c ${cls} ${f.flag[i] > 0 ? 'hi' : f.flag[i] < 0 ? 'lo' : ''}${i % 2 ? ' pm' : ''}">${v}</div>`;
+  const head = DIAS_FR.map(d => `<div class="d">${d}</div>`).join('');
+  const sub = DIAS_FR.map(() => '<div class="s">AM</div><div class="s pm">PM</div>').join('');
+  const nHi = f.flag.filter(x => x > 0).length, nLo = f.flag.filter(x => x < 0).length;
+  return `<div class="fr-wrap"><div class="fr-h"><span><b>Sugerida por día y franja</b> · ${esc(r.k)} · base ${mlabel(f.base)} · promedio de las franjas <b>${fmt(f.avg, 1)}</b> = sugerida (${fmt(r.req)})</span>
+      <span class="fr-leg"><i class="hi"></i> pico (≥ +${f.thr}% de la sugerida) · <i class="lo"></i> valle (≤ −${f.thr}%)</span></div>
+    <div class="frg"><div class="lab"></div>${head}<div class="lab"></div>${sub}
+      <div class="lab">Personas sugeridas</div>${f.vals.map((v, i) => cell(i, f1(v), 'v')).join('')}
+      <div class="lab">Platos ponderados / día</div>${f.x.map((v, i) => `<div class="c m${i % 2 ? ' pm' : ''}">${v == null ? '<span class="na">—</span>' : fmt(v)}</div>`).join('')}</div>
+    <div class="fr-n">${nHi || nLo ? `${nHi} franja(s) pico y ${nLo} valle.` : 'Sin franjas atípicas.'} AM = pedidos antes de las ${D.meta?.franja_corte_h ?? 15}:00; PM = desde las ${D.meta?.franja_corte_h ?? 15}:00. Franjas sin venta en el mes base aparecen con “—” y no entran al promedio.</div></div>`;
+}
+/** Agrega a la columna Sugerida de la tabla de planeación un desplegable con el detalle por día y franja. */
+function franjaRows(tableId, cols) {
+  const tb = document.querySelector(`#${tableId} tbody`); if (!tb) return;
+  const ri = cols.findIndex(c => c[0] === 'req'); if (ri < 0) return;
+  [...tb.rows].forEach(tr => {
+    const kid = tr.dataset.k; if (!kid || tr.classList.contains('sub')) return;
+    const r = calc(IDX.get(kid + '|' + S.month) || {}); const f = sugFranjas(r); if (!f) return;
+    const open = S.expandFr.has(kid), td = tr.cells[ri];
+    td.innerHTML = `<span class="tg" data-fr="${esc(kid)}" role="button" tabindex="0" title="Ver la sugerida por día y franja">${open ? '▾' : '▸'}</span>${td.innerHTML}`;
+    tr.insertAdjacentHTML('afterend', `<tr class="fdet" data-fdet="${esc(kid)}" style="${open ? '' : 'display:none'}"><td colspan="${cols.length}">${franjaHtml(r, f)}</td></tr>`);
+  });
+  const sync = () => { const all = tb.querySelectorAll('[data-fr]'), n = [...all].filter(b => S.expandFr.has(b.dataset.fr)).length; const b = $('#frAll'); if (b) b.textContent = all.length && n === all.length ? 'Contraer detalle por franja' : 'Expandir detalle por franja'; };
+  tb.querySelectorAll('[data-fr]').forEach(b => b.onclick = e => {
+    e.stopPropagation(); const k = b.dataset.fr, open = !S.expandFr.has(k); open ? S.expandFr.add(k) : S.expandFr.delete(k);
+    b.textContent = open ? '▾' : '▸'; tb.querySelectorAll(`tr[data-fdet="${CSS.escape(k)}"]`).forEach(x => x.style.display = open ? '' : 'none'); sync();
+  });
+  const all = $('#frAll'); if (all) all.onclick = () => {
+    const bs = [...tb.querySelectorAll('[data-fr]')], open = !bs.every(b => S.expandFr.has(b.dataset.fr));
+    bs.forEach(b => { open ? S.expandFr.add(b.dataset.fr) : S.expandFr.delete(b.dataset.fr); b.textContent = open ? '▾' : '▸'; });
+    tb.querySelectorAll('tr.fdet').forEach(x => x.style.display = open ? '' : 'none'); sync();
+  };
+  sync();
+}
 /** Fila de totales al inicio de la tabla de planta (suma de lo que se ve en la tabla). */
 function totalRow(rows, cols, a) {
   const tot = k => { const v = rows.map(r => r[k]).filter(x => typeof x === 'number'); return v.length ? v.reduce((p, q) => p + q, 0) : null; };
@@ -1062,8 +1120,8 @@ function viewPlaneacion() {
     ['Personas redistribuibles', fmt(a.excBruto), `exceso en ${a.nExc} cocinas`],
     ['Autorización insuficiente', fmt(a.nAutInsuf), 'cocinas con autorizada < sugerida'],
   ])}
-  <div class="card"><div class="card-h"><div><h3>Planta por cocina</h3><div class="q">Clic en un encabezado para ordenar · faltantes = “—”, nunca cero</div></div><button class="ghost" id="dl">Descargar CSV</button></div>${table(rows, 'tPlan', cols, false).replace('</thead>', totalRow(rows, cols, a) + '</thead>')}</div>`;
-  bindSubtabs(); bindGo($('#content')); bindTable('tPlan', render); splitRows('tPlan', cols);
+  <div class="card"><div class="card-h"><div><h3>Planta por cocina</h3><div class="q">Clic en un encabezado para ordenar · faltantes = “—”, nunca cero</div></div><div style="display:flex;gap:8px"><button class="ghost" id="frAll">Expandir detalle por franja</button><button class="ghost" id="dl">Descargar CSV</button></div></div>${table(rows, 'tPlan', cols, false).replace('</thead>', totalRow(rows, cols, a) + '</thead>')}</div>`;
+  bindSubtabs(); bindGo($('#content')); bindTable('tPlan', render); franjaRows('tPlan', cols); splitRows('tPlan', cols);
   $('#dl').onclick = () => downloadCSV(`planta_${c}_${m}.csv`, rows, CSV_COLS);
 }
 
