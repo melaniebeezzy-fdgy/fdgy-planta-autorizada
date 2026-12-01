@@ -186,6 +186,8 @@ function costoPersona(country, kid, month) {
   const cargas = det.reduce((p, q) => p + q.v, 0), total = sal + aux + recargos + cargas;
   return { moneda: c.moneda, sal, aux, rNoc, rDom, recargos, det, cargas, total, override: ov > 0, fuente: c.fuente, shareNoche: R.noche, shareDom: R.dom, pctDom, propia: R === R0 };
 }
+/** Cajeros fijos de un punto físico (rol distinto a cocina), se suman a la sugerida del modelo. */
+const cajerosDe = kid => K[kid]?.tipo === 'Punto Físico' ? (P3().cajeros_punto_fisico ?? 2) : 0;
 /** Sugerida pura del modelo (sin regla de estabilidad) para una fila cocina-mes. */
 function reqModeloDe(r, model) {
   const k = K[r.k] || {};
@@ -194,7 +196,7 @@ function reqModeloDe(r, model) {
   const pb = platosMes(b);
   if (k.status !== 'ACTIVE' || (pb ?? 0) < (P3().platos_min_operacion ?? 0)) return null;
   const mdl = model || modelFor(r.c);
-  return requerido(mdl.type === 'horas' ? pb * mixMult(b) : pb, mdl, r.c, r.m, r.k);
+  return requerido(mdl.type === 'horas' ? pb * mixMult(b) : pb, mdl, r.c, r.m, r.k) + cajerosDe(r.k);
 }
 /** Enriquecer una fila (cocina-mes) con métricas calculadas. */
 function calc(r, model) {
@@ -202,7 +204,8 @@ function calc(r, model) {
   const o = Object.assign({}, r);
   o.name = k.name; o.type = k.type; o.city = k.city;
   o.isCP = k.tipo === 'CP' || k.type === 'PRODUCTION_CENTER';
-  o.isPF = false;   // puntos físicos y Cinnabon quedan fuera del análisis (Maestro de KPIs)
+  o.isPF = k.tipo === 'Punto Físico';   // incluidos: sugerida = modelo de cocina + cajeros
+  o.cajeros = cajerosDe(r.k);
   o.platosEq = platosMes(r);
   // Regla de planeación: la planta de un mes se calcula con los platos del MES ANTERIOR
   // (oct explica nov, nov explica dic). Si el mes base está en curso, se usa su proyección a mes completo.
@@ -216,7 +219,7 @@ function calc(r, model) {
   o.factorMix = base && base.platos_pond != null && base.platos ? base.platos_pond / base.platos : null;
   // platos que usa el modelo de horas: mes base, proyectado a mes completo y ponderado por el tiempo estándar de cada marca
   o.platosModelo = o.platosBase == null ? null : o.platosBase * mixMult(base);
-  o.reqModelo = (o.isCP || o.isPF || o.sinOperacion) ? null : requerido(mdl.type === 'horas' ? o.platosModelo : o.platosBase, mdl, r.c, r.m, r.k);
+  o.reqModelo = (o.isCP || o.sinOperacion) ? null : requerido(mdl.type === 'horas' ? o.platosModelo : o.platosBase, mdl, r.c, r.m, r.k) + o.cajeros;
   // Regla de estabilidad: la sugerida no baja respecto a lo sugerido en los últimos N meses (máx. de la ventana)
   o.req = o.reqModelo;
   const vent = P3().ventana_sin_bajar_meses ?? 0;
@@ -227,7 +230,7 @@ function calc(r, model) {
     }
   }
   o.hpReal = horasProdReales(r);
-  o.hpReq = (o.isCP || o.isPF || o.sinOperacion) ? null : horasReq(o.platosModelo, r.c, r.k, r.m);
+  o.hpReq = (o.isCP || o.sinOperacion) ? null : horasReq(o.platosModelo, r.c, r.k, r.m);
   // horas que pide el modelo para el volumen del PROPIO mes (diagnóstico de eficiencia, no planta)
   o.hpNec = (o.isCP || o.platosEq == null) ? null : horasReq(o.platosEq * mixMult(r), r.c, r.k, r.m);
   o.pph = (o.hpReal && r.platos) ? r.platos / o.hpReal : null;
@@ -264,7 +267,7 @@ function rowsFor(country, month, city) {
   return D.rows.filter(r => (country === 'ALL' || r.c === country) && r.m === month && inCity(r.city, city))
     .map(r => calc(r)).filter(r => !(S.params.sinCP && r.isCP && r.platos == null && r.act == null && r.aut == null));
 }
-function kitchenRows(o) { return o.filter(r => !r.isCP && !r.isPF); }
+function kitchenRows(o) { return o.filter(r => !r.isCP); }
 function aggregate(rows) {
   const kit = kitchenRows(rows);
   const withAll = kit.filter(r => r.act != null && r.req != null);
@@ -396,7 +399,7 @@ function rankBars(rows, key, color, n = 8) {
 
 // ------------------------------------------------------------------ vista: país
 const TBL_COLS = [
-  ['k', 'Cocina', r => `<b>${esc(r.k)}</b>`], ['city', 'Ciudad'],
+  ['k', 'Cocina', r => `<b>${esc(r.k)}</b>${r.isPF ? ' <span class="chip st-proy" title="Punto físico: sugerida = modelo de cocina + ' + r.cajeros + ' cajeros">PF</span>' : ''}`], ['city', 'Ciudad'],
   ['aut', 'Autorizada'], ['act', 'Activa'], ['req', 'Sugerida'],
   ['gapAct', 'Act − Sug', r => `<span class="${r.gapAct < 0 ? 'neg' : r.gapAct > 0 ? '' : 'pos'}">${sgn(r.gapAct)}</span>`],
   ['gapAut', 'Aut − Sug', r => sgn(r.gapAut)], ['cob', 'Cobertura', r => pct(r.cob, 0)],
@@ -470,7 +473,7 @@ function viewSimulador() {
   const mkRes = r => {
     const g = sim.perK[r.k] != null ? sim.perK[r.k] / 100 : sim.growth / 100;
     const proj = r.platosEq * (1 + g);
-    const req = requerido(model.type === 'horas' ? proj * mixMult(r) : proj, model, c, target, r.k);
+    const req = requerido(model.type === 'horas' ? proj * mixMult(r) : proj, model, c, target, r.k) + cajerosDe(r.k);
     const act = sim.actOverride[r.k] != null ? sim.actOverride[r.k] : r.act;
     return { k: r.k, city: r.city, platosBase: r.platosEq, g, proj, reqBase: r.reqModelo ?? r.req, req, act, aut: r.aut,
       gap: act != null ? act - req : null, gapAut: r.aut != null ? r.aut - req : null, prod: act ? proj / act : null, prodBase: r.prodMes, c: r.c };
@@ -620,7 +623,7 @@ function viewMetodologia() {
         </ul>
         <p>${tmEj}La suma de los platos estándar de todas sus marcas es la carga de la cocina: más que sus platos reales si vende marcas lentas y menos si vende marcas rápidas.</p>
         <h4>¿Qué se incluye?</h4>
-        <p>Solo <b>cocinas de delivery</b> y <b>centros de producción</b>. Puntos físicos, Cinnabon y eventos quedan fuera, según el Maestro de KPIs. Los centros de producción muestran su planta pero no tienen sugerida, porque no venden platos.</p>
+        <p><b>Cocinas de delivery</b>, <b>puntos físicos</b> y <b>centros de producción</b>. En los puntos físicos la sugerida es el modelo de cocina + 2 cajeros fijos (rol distinto a cocina; parámetro <code>cajeros_punto_fisico</code>). Cinnabon y eventos quedan fuera, según el Maestro de KPIs. Los centros de producción muestran su planta pero no tienen sugerida, porque no venden platos.</p>
       </div>
       <div>
         <h4>¿Cómo se obtiene la planta sugerida? En 6 pasos</h4>
@@ -1183,7 +1186,7 @@ function sugFranjas(r) {
   const h = x.map(v => v == null ? null : Math.max(0, aSlot + cal.b * v));
   const ok = h.filter(v => v != null); if (ok.length < 4) return null;
   const mean = ok.reduce((p, q) => p + q, 0) / ok.length; if (!(mean > 0)) return null;
-  const vals = h.map(v => v == null ? null : r.req * v / mean);
+  const cj = r.cajeros || 0, vals = h.map(v => v == null ? null : cj + (r.req - cj) * v / mean);
   const thr = (P3().franja_outlier_pct ?? 20) / 100;
   const flag = vals.map(v => v == null ? 0 : v >= r.req * (1 + thr) ? 1 : v <= r.req * (1 - thr) ? -1 : 0);
   return { vals, x, flag, avg: vals.filter(v => v != null).reduce((p, q) => p + q, 0) / vals.filter(v => v != null).length, base: base.m, thr: thr * 100 };
